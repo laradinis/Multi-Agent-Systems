@@ -1,0 +1,1451 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAIA · Centro de controlo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<!--
+  Visualizador das simulações GAIA (reprodução).
+  Abrir este ficheiro no browser e escolher (ou arrastar) um ficheiro
+  resultados/<run_id>.jsonl gerado por main.py.
+  Não precisa de servidor nem de instalar nada; os ícones são SVG dentro
+  deste ficheiro (sem internet só mudam as letras).
+-->
+<style>
+:root{
+  --bg:#0B0F14; --panel:#11161D; --panel2:#161D26; --line:#1F2732; --line2:#2B3644;
+  --chip:#18202A; --text:#E6EDF3; --muted:#8B98A9; --soft:#C9D4E0;
+  --teal:#14B8A6; --teal-l:#5EEAD4; --blue:#3B82F6; --blue-l:#93C5FD;
+  --orange:#F97316; --amber:#F59E0B; --amber-l:#FCD34D; --red:#E5484D; --violet:#8B5CF6; --yellow:#FACC15;
+  --mono:'JetBrains Mono', ui-monospace, monospace; --display:'Space Grotesk', Inter, sans-serif;
+  /* mapa (dia) */
+  --water:#A8CEDF; --land:#EDE7D3; --contour:#DCD3B8; --forest:#CFDFB2;
+  --road:#6B7280; --roadEdge:#475260; --roadLine:#F8F5EC; --label:#1F2937; --labelHalo:#EDE7D3;
+}
+.night{
+  --water:#0E1822; --land:#1C2530; --contour:#26323F; --forest:#1E3328;
+  --road:#3A4656; --roadEdge:#0D1218; --roadLine:#8A97A8; --label:#E6EDF3; --labelHalo:#1C2530;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;font-size:14px}
+button{font-family:inherit}
+.app{min-height:100vh;padding:20px 24px 28px;display:flex;flex-direction:column;gap:18px;max-width:1680px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px}
+h2{margin:0;font-family:var(--display);font-size:18px;font-weight:600}
+
+/* cabeçalho */
+header.card{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;padding:14px 18px;border-radius:16px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(145deg,#14B8A6,#0E7490);display:flex;align-items:center;justify-content:center}
+.brand b{display:block;font-family:var(--display);font-size:20px;letter-spacing:.04em}
+.brand span{font-size:12px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:6px 12px;border-radius:999px;background:var(--chip);border:1px solid #263140;font-size:13px;color:var(--soft)}
+.chip b{color:#fff;font-weight:600}
+.player{flex:1 1 380px;display:flex;flex-wrap:wrap;align-items:center;gap:14px;min-width:0}
+.play{width:44px;height:44px;border-radius:12px;border:none;background:var(--teal);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.play:disabled{opacity:.4;cursor:default}
+.track{flex:1 1 220px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.track .row{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.track .row span{white-space:nowrap}
+.track .now{font-family:var(--mono);color:#fff;font-size:15px}
+.scrubwrap{position:relative;height:18px}
+.scrubwrap .rail{position:absolute;left:0;right:0;top:5px;height:8px;border-radius:999px;background:#1F2833;overflow:hidden}
+.scrubwrap .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#0E7490,#14B8A6)}
+#marks{position:absolute;left:0;right:0;top:2px;height:14px;pointer-events:none}
+#marks i{position:absolute;top:0;width:3px;height:14px;border-radius:2px;margin-left:-1px}
+input[type=range]{position:absolute;inset:0;width:100%;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:18px;background:transparent}
+input[type=range]::-moz-range-track{height:18px;background:transparent}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:1px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(20,184,166,.35)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border:none;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(20,184,166,.35)}
+input[type=range]:focus-visible{outline:2px solid var(--teal-l);outline-offset:4px;border-radius:8px}
+.speeds{display:flex;background:var(--chip);border:1px solid #263140;border-radius:10px;padding:3px}
+.speeds button{min-width:44px;height:36px;border:none;border-radius:8px;background:transparent;color:var(--muted);font-size:13px;cursor:pointer}
+.speeds button.on{background:#263140;color:#fff;font-weight:600}
+.open{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line2);background:var(--chip);color:var(--text);font-size:14px;cursor:pointer}
+.open:hover{border-color:var(--teal)}
+
+/* indicadores */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.kpi{padding:14px 16px;display:flex;gap:14px;align-items:center;border-radius:14px}
+.kpi svg{flex:none}
+.kpi .lbl{display:block;font-size:12px;color:var(--muted)}
+.kpi .val{display:block;font-family:var(--display);font-size:22px;font-weight:600}
+.kpi .val small{font-size:14px;color:var(--muted);font-weight:500}
+.kpi .sub{display:block;font-size:12px;color:var(--muted)}
+
+/* mapa e painéis */
+.main{display:flex;flex-wrap:wrap;gap:20px;align-items:stretch}
+.leftcol{flex:999 1 640px;min-width:0;display:flex;flex-direction:column;gap:20px}
+.mapcard{min-width:0;overflow:hidden}
+.side{flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.toggles{display:flex;flex-wrap:wrap;gap:8px}
+.tg{height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--muted);font-size:13px;font-weight:500;cursor:pointer}
+.tg.on{border-color:var(--teal);background:rgba(20,184,166,.12);color:var(--teal-l)}
+.mapbox{position:relative;background:var(--water)}
+#map{display:block;width:100%;height:auto;max-height:78vh}
+#map .water{fill:var(--water)} #map .land{fill:var(--land);stroke:var(--land)}
+#map .contour{fill:none;stroke:var(--contour);stroke-width:1.5}
+#map .forest{fill:var(--forest)} #map .lake{fill:var(--water);stroke:var(--contour);stroke-width:1.5}
+#map .roadEdge{fill:none;stroke:var(--roadEdge);stroke-width:10;stroke-linecap:round;stroke-linejoin:round}
+#map .road{fill:none;stroke:var(--road);stroke-width:6.5;stroke-linecap:round;stroke-linejoin:round}
+#map .roadLine{fill:none;stroke:var(--roadLine);stroke-width:1.2;stroke-dasharray:6 7}
+#map .vlabel{fill:var(--label);paint-order:stroke;stroke:var(--labelHalo);stroke-width:3px;stroke-linejoin:round}
+#map g[role=button]:focus{outline:none}
+#map g[role=button]:focus-visible circle.badge,#map g[role=button]:focus-visible rect.badge{stroke:#0E7490;stroke-width:4}
+.legend{display:flex;flex-wrap:wrap;gap:10px 20px;padding:12px 18px;border-top:1px solid var(--line);font-size:13px;color:#B5C2D0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.drop{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;color:var(--muted);background:var(--panel2);min-height:420px}
+.drop b{color:var(--text);font-size:16px}
+.drop.over{background:rgba(20,184,166,.08);outline:2px dashed var(--teal);outline-offset:-10px}
+
+/* agente */
+.detail{overflow:hidden}
+.dhead{position:relative;display:flex;gap:16px;align-items:center;padding:18px;border-bottom:1px solid var(--line)}
+.dclose{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:9px;border:1px solid var(--line2);background:rgba(11,15,20,.55);color:var(--soft);font-size:18px;line-height:1;cursor:pointer}
+.dclose:hover{background:#263140;color:#fff}
+.pic{width:88px;height:88px;flex:none;border-radius:20px;display:flex;align-items:center;justify-content:center}
+.dhead .who{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dhead .sub{font-size:13px;color:var(--muted)}
+.pill{align-self:flex-start;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.dbody{padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.meter .top{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px}
+.meter .top span:first-child{color:var(--muted)} .meter .top span:last-child{font-family:var(--mono)}
+.bar{height:8px;border-radius:999px;background:#1F2833;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;margin:0}
+.kv dt{color:var(--muted)} .kv dd{margin:0;word-break:break-word}
+.tags{display:flex;gap:8px;flex-wrap:wrap}
+.tag{padding:5px 10px;border-radius:8px;background:var(--chip);border:1px solid #263140;font-size:12px}
+.sect{font-size:13px;color:var(--muted)}
+.stop{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:var(--panel2)}
+.stop .what{flex:1;display:flex;flex-direction:column;min-width:0}
+.stop .what b{font-size:14px} .stop .what span{font-size:12px;color:var(--muted)}
+.stop .eta{font-family:var(--mono);font-size:13px;color:var(--amber-l);white-space:nowrap}
+.evlist{display:flex;flex-direction:column;gap:4px;max-height:170px;overflow:auto;font-size:12px}
+.evlist div{display:flex;gap:8px} .evlist time{font-family:var(--mono);color:var(--muted);flex:none;width:50px}
+.hint{color:var(--muted);font-size:13px;margin:0}
+
+/* mensagens */
+.feed .fhead{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.feed .tg.on{background:var(--text);border-color:var(--text);color:#0B0F14}
+.feed{flex:1 1 auto;display:flex;flex-direction:column;min-height:420px}
+.msgs{display:flex;flex-direction:column;padding:6px 10px 12px;flex:1 1 0;min-height:0;overflow:auto;font-size:12px}
+.range{display:none;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.range.on{display:flex}
+.range input{width:78px;height:30px;border-radius:8px;border:1px solid var(--line2);background:var(--chip);color:#fff;font:13px var(--mono);padding:0 8px}
+.range .cnt{margin-left:auto;font:12px var(--mono)}
+.feed .tg.amber.on{background:var(--amber);border-color:var(--amber);color:#0B0F14}
+.msg{display:grid;grid-template-columns:46px 92px minmax(0,1fr);gap:8px;align-items:center;padding:7px 8px;border-radius:10px}
+.msg:nth-child(odd){background:#141A22}
+.msg time{font-family:var(--mono);color:var(--muted)}
+.msg .txt{min-width:0;overflow-wrap:anywhere;color:#D5DEE8}
+.perf{justify-self:start;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:600;white-space:nowrap}
+.p-cfp{background:rgba(59,130,246,.18);color:var(--blue-l)} .p-propose{background:rgba(20,184,166,.18);color:var(--teal-l)}
+.p-accept_proposal{background:rgba(34,197,94,.18);color:#86EFAC} .p-reject_proposal,.p-refuse{background:rgba(249,115,22,.18);color:#FDBA74}
+.p-inform{background:rgba(139,92,246,.2);color:#C4B5FD} .p-failure,.p-cancel{background:rgba(229,72,77,.18);color:#FCA5A5}
+.p-request,.p-agree{background:rgba(245,158,11,.18);color:var(--amber-l)}
+.empty{color:var(--muted);font-size:12px;padding:8px}
+
+/* linha temporal */
+.timeline{padding:14px 18px;display:flex;flex-direction:column;gap:8px}
+.timeline .head{padding:0;border:none}
+#tl{display:block;width:100%;height:132px;cursor:pointer}
+@media (max-width:700px){.app{padding:12px}.msg{grid-template-columns:46px 1fr}.msg .txt{grid-column:1 / -1}.dhead{flex-wrap:wrap}}
+
+/* inteligência: BDI e votação */
+.intel{overflow:hidden}
+.intel .ihead{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.intel-body{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
+.intel-block{display:flex;flex-direction:column;gap:9px}
+.intel-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.intel-title b{font-size:13px}
+.intel-count{font:12px var(--mono);color:var(--muted)}
+.intel-event{padding:10px 11px;border-radius:11px;background:var(--panel2);border:1px solid var(--line);display:flex;flex-direction:column;gap:7px}
+.intel-event-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.intel-event-top time{font:11px var(--mono);color:var(--muted)}
+.intel-agent{font-weight:600;color:var(--soft);overflow-wrap:anywhere}
+.intel-event-name{font-size:12px;color:var(--teal-l)}
+.intel-fields{display:grid;grid-template-columns:minmax(75px,auto) minmax(0,1fr);gap:4px 10px;font-size:12px}
+.intel-fields dt{color:var(--muted)}
+.intel-fields dd{margin:0;overflow-wrap:anywhere}
+.intel-empty{padding:12px;border-radius:10px;background:var(--panel2);color:var(--muted);font-size:12px;line-height:1.5}
+.intel-sub{font-size:11px;color:var(--muted);font-weight:400}
+
+
+.intel-list{display:grid;gap:9px}.intel-event{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.intel-event-top{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:5px}.intel-agent{font-weight:700}.intel-event-name{font-weight:700;margin:3px 0 6px}.intel-sub{font-size:12px;line-height:1.55;color:var(--muted);margin-top:4px}.intel-vote-group{margin-top:8px;padding-top:7px;border-top:1px solid var(--line);font-size:12px}.intel-vote-group>b{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}.intel-result{margin-top:9px;padding:8px 10px;border-radius:8px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);color:var(--text);font-size:12px;line-height:1.5}
+.intel-list{max-height:560px;overflow:auto;padding-right:4px}
+.intel-tag{display:inline-block;white-space:nowrap;vertical-align:middle;line-height:18px;padding:0 7px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(139,92,246,.18);color:#C4B5FD}
+.intel-tag.vote{background:rgba(245,158,11,.18);color:var(--amber-l)}
+.intel-tag.live{background:rgba(20,184,166,.18);color:var(--teal-l)}
+.borda{display:grid;gap:5px;margin-top:6px}
+.borda-row{display:grid;grid-template-columns:72px minmax(0,1fr) 44px;gap:8px;align-items:center;font:12px var(--mono)}
+.borda-row .bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden}
+.borda-row .bar i{display:block;height:100%;border-radius:4px;background:var(--amber)}
+.borda-row.win .bar i{background:var(--amber-l)}
+.borda-row.seen{color:var(--muted)} .borda-row.seen .bar i{background:var(--teal)}
+.borda-row b{text-align:right}
+.ballot{font-size:12px;line-height:1.5;color:var(--soft)} .ballot span{color:var(--muted);font-family:var(--mono)}
+
+</style>
+</head>
+<body>
+<!-- Ícones (ilustrações SVG próprias) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-truck" viewBox="0 0 64 64">
+<rect x="4" y="16" width="36" height="28" rx="3" fill="#F59E0B"/><rect x="4" y="16" width="36" height="6" rx="3" fill="#FCD34D"/>
+<path d="M9 31h26" stroke="#B45309" stroke-width="2" stroke-linecap="round" opacity=".5"/>
+<path d="M40 24h10.5a3 3 0 0 1 2.6 1.5l5.4 9.4a3 3 0 0 1 .5 1.6V44H40z" fill="#E2E8F0"/><path d="M43 27h7.5l4.6 8H43z" fill="#7DD3FC"/>
+<rect x="2" y="42" width="58" height="4" rx="2" fill="#334155"/>
+<circle cx="14" cy="47" r="6" fill="#1E293B"/><circle cx="14" cy="47" r="2.5" fill="#94A3B8"/>
+<circle cx="28" cy="47" r="6" fill="#1E293B"/><circle cx="28" cy="47" r="2.5" fill="#94A3B8"/>
+<circle cx="50" cy="47" r="6" fill="#1E293B"/><circle cx="50" cy="47" r="2.5" fill="#94A3B8"/>
+</symbol>
+<symbol id="i-ambulance" viewBox="0 0 64 64">
+<rect x="14" y="10" width="16" height="6" rx="2" fill="#3B82F6"/><rect x="22" y="10" width="8" height="6" rx="2" fill="#E5484D"/>
+<path d="M4 20a4 4 0 0 1 4-4h34v28H4z" fill="#F8FAFC" stroke="#CBD5E1"/>
+<path d="M42 22h8.5a3 3 0 0 1 2.6 1.5l5.4 9.4a3 3 0 0 1 .5 1.6V44H42z" fill="#F8FAFC" stroke="#CBD5E1"/><path d="M45 25h5.5l4.6 8H45z" fill="#7DD3FC"/>
+<path d="M20 19h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#E5484D"/><rect x="4" y="38" width="55" height="3" fill="#E5484D"/>
+<rect x="2" y="42" width="58" height="4" rx="2" fill="#334155"/>
+<circle cx="14" cy="47" r="6" fill="#1E293B"/><circle cx="14" cy="47" r="2.5" fill="#94A3B8"/>
+<circle cx="48" cy="47" r="6" fill="#1E293B"/><circle cx="48" cy="47" r="2.5" fill="#94A3B8"/>
+</symbol>
+<symbol id="i-drone" viewBox="0 0 64 64">
+<path d="M16 16L48 48M48 16L16 48" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+<circle cx="16" cy="16" r="10" fill="#99F6E4" fill-opacity=".6" stroke="#14B8A6" stroke-width="2"/><circle cx="48" cy="16" r="10" fill="#99F6E4" fill-opacity=".6" stroke="#14B8A6" stroke-width="2"/>
+<circle cx="16" cy="48" r="10" fill="#99F6E4" fill-opacity=".6" stroke="#14B8A6" stroke-width="2"/><circle cx="48" cy="48" r="10" fill="#99F6E4" fill-opacity=".6" stroke="#14B8A6" stroke-width="2"/>
+<rect x="22" y="22" width="20" height="20" rx="6" fill="#14B8A6"/><rect x="27" y="27" width="10" height="10" rx="1.5" fill="#FDE68A" stroke="#B45309" stroke-width="1.5"/>
+</symbol>
+<symbol id="i-scout" viewBox="0 0 64 64">
+<path d="M16 16L48 48M48 16L16 48" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+<circle cx="16" cy="16" r="10" fill="#DDD6FE" fill-opacity=".6" stroke="#8B5CF6" stroke-width="2"/><circle cx="48" cy="16" r="10" fill="#DDD6FE" fill-opacity=".6" stroke="#8B5CF6" stroke-width="2"/>
+<circle cx="16" cy="48" r="10" fill="#DDD6FE" fill-opacity=".6" stroke="#8B5CF6" stroke-width="2"/><circle cx="48" cy="48" r="10" fill="#DDD6FE" fill-opacity=".6" stroke="#8B5CF6" stroke-width="2"/>
+<circle cx="32" cy="32" r="11" fill="#8B5CF6"/><circle cx="32" cy="32" r="5" fill="#1E1B4B"/><circle cx="33.8" cy="30.2" r="1.8" fill="#C4B5FD"/>
+</symbol>
+<symbol id="i-warehouse" viewBox="0 0 64 64">
+<path d="M8 28L32 14L56 28V54H8z" fill="#3B82F6"/><path d="M5 29L32 13L59 29" stroke="#1E3A8A" stroke-width="4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="18" y="33" width="24" height="21" fill="#DBEAFE"/><path d="M18 38h24M18 43h24M18 48h24" stroke="#93C5FD" stroke-width="2"/>
+<rect x="45" y="44" width="9" height="10" fill="#F59E0B" stroke="#B45309" stroke-width="1.5"/>
+</symbol>
+<symbol id="i-dp" viewBox="0 0 64 64">
+<path d="M32 14V4" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/><path d="M32 4h11l-3 3.5 3 3.5H32z" fill="#FDE68A"/>
+<path d="M6 52L32 14L58 52z" fill="#F97316"/><path d="M32 14L24 52h16z" fill="#EA580C"/><path d="M32 30L26 52h12z" fill="#431407"/>
+<rect x="4" y="51" width="56" height="4" rx="2" fill="#9A3412"/>
+</symbol>
+<symbol id="i-hospital" viewBox="0 0 64 64">
+<rect x="8" y="16" width="48" height="40" rx="3" fill="#F8FAFC" stroke="#CBD5E1"/><rect x="8" y="16" width="48" height="8" rx="3" fill="#E5484D"/>
+<rect x="13" y="29" width="7" height="7" rx="1" fill="#BAE6FD"/><rect x="44" y="29" width="7" height="7" rx="1" fill="#BAE6FD"/>
+<rect x="13" y="41" width="7" height="7" rx="1" fill="#BAE6FD"/><rect x="44" y="41" width="7" height="7" rx="1" fill="#BAE6FD"/>
+<circle cx="32" cy="36" r="8" fill="#E5484D"/><path d="M29.8 31h4.4v2.8H37v4.4h-2.8V41h-4.4v-2.8H27v-4.4h2.8z" fill="#fff"/>
+<rect x="28" y="47" width="8" height="9" fill="#94A3B8"/>
+</symbol>
+<symbol id="i-crash" viewBox="0 0 64 64">
+<circle cx="18" cy="14" r="7" fill="#64748B" fill-opacity=".5"/><circle cx="26" cy="9" r="5" fill="#64748B" fill-opacity=".35"/>
+<path d="M32 8L60 56H4z" fill="#FACC15" stroke="#1F2937" stroke-width="3" stroke-linejoin="round"/>
+<rect x="29.5" y="24" width="5" height="18" rx="2.5" fill="#1F2937"/><circle cx="32" cy="48" r="3" fill="#1F2937"/>
+</symbol>
+<symbol id="i-cut" viewBox="0 0 64 64">
+<path d="M14 34v18M50 34v18" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+<rect x="6" y="22" width="52" height="12" rx="2" fill="#F8FAFC" stroke="#E5484D" stroke-width="2"/>
+<rect x="7" y="23" width="10" height="10" fill="#E5484D"/><rect x="27" y="23" width="10" height="10" fill="#E5484D"/><rect x="47" y="23" width="10" height="10" fill="#E5484D"/>
+<circle cx="32" cy="15" r="4" fill="#F59E0B"/>
+</symbol>
+</defs>
+</svg>
+
+<div class="app">
+
+<header class="card">
+  <div class="brand">
+    <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></svg></div>
+    <div><b>GAIA</b><span>Logística humanitária multiagente</span></div>
+  </div>
+  <div class="chips" id="chips"><span class="chip">Nenhuma corrida aberta</span></div>
+  <div class="player">
+    <button class="play" id="play" aria-label="Reproduzir" disabled>
+      <svg id="playIcon" width="18" height="18" viewBox="0 0 24 24" fill="#04201D" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>
+    </button>
+    <div class="track">
+      <div class="row"><span>0 min</span><span class="now" id="now">0,0 min</span><span id="dur">900 min</span></div>
+      <div class="scrubwrap">
+        <div class="rail"><div class="fill" id="fill"></div></div>
+        <div id="marks"></div>
+        <input type="range" id="scrub" min="0" max="900" step="0.1" value="0" aria-label="Tempo simulado" disabled>
+      </div>
+    </div>
+    <div class="speeds" role="group" aria-label="Velocidade">
+      <button data-s="2">2×</button><button data-s="10" class="on">10×</button><button data-s="30">30×</button><button data-s="90">90×</button>
+    </div>
+  </div>
+  <label class="open"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9D4E0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>Abrir corrida…<input type="file" id="file" accept=".jsonl,.json" hidden></label>
+</header>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="main">
+  <div class="leftcol">
+  <section class="card mapcard">
+    <div class="head">
+      <h2>Mapa</h2>
+      <div class="toggles">
+        <button class="tg on" data-layer="routes">Rotas</button>
+        <button class="tg on" data-layer="labels">Nomes</button>
+        <button class="tg on" data-layer="vision">Visão dos scouts</button>
+        <button class="tg on" data-layer="msgs">Mensagens</button>
+        <button class="tg on" data-layer="votes">Votos</button>
+        <button class="tg" data-layer="real">Cortes desconhecidos</button>
+        <button class="tg" id="theme">Noite</button>
+      </div>
+    </div>
+    <div class="mapbox" id="mapbox">
+      <svg id="map" viewBox="0 0 1000 640" role="img" aria-label="Mapa da simulação"></svg>
+      <div class="drop" id="drop">
+        <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-truck"/></svg>
+        <b>Arrasta para aqui um ficheiro resultados/&lt;run_id&gt;.jsonl</b>
+        <span>ou usa “Abrir corrida…”.</span>
+      </div>
+    </div>
+    <div class="legend">
+      <span><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-warehouse"/></svg>Armazém</span>
+      <span><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-dp"/></svg>Ponto de distribuição</span>
+      <span><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-hospital"/></svg>Hospital</span>
+      <span><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-truck"/></svg>Camião</span>
+      <span><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-ambulance"/></svg>Ambulância</span>
+      <span><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-drone"/></svg>Drone</span>
+      <span><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-scout"/></svg>Scout</span>
+      <span><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-crash"/></svg>Acidente</span>
+      <span><svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true"><path d="M2 5h22" stroke="#E5484D" stroke-width="4" stroke-dasharray="6 4"/></svg>Estrada cortada</span>
+    </div>
+  </section>
+    <section class="card intel">
+    <div class="ihead"><h2>Inteligência dos agentes</h2><span class="hint">sincronizado com a simulação</span></div>
+    <div class="intel-body">
+      <div class="intel-block">
+        <div class="intel-title"><b>BDI · Scouts</b><span class="intel-count" id="bdiCount">0 decisões</span></div>
+        <div id="bdiPanel" class="intel-empty">Abre uma corrida para consultar as decisões BDI.</div>
+      </div>
+      <div class="intel-block">
+        <div class="intel-title"><b>Votação · Scouts <span class="intel-sub">(contagem de Borda)</span></b><span class="intel-count" id="voteCount">0 votações</span></div>
+        <div id="votePanel" class="intel-empty">Abre uma corrida para consultar as votações.</div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <aside class="side">
+    <section class="card detail" id="detail"></section>
+    <section class="card feed">
+      <div class="fhead">
+        <h2>Mensagens FIPA-ACL</h2>
+        <div class="toggles" id="feedFilter">
+          <button class="tg on" data-f="all">Todas</button>
+          <button class="tg" data-f="goods">Bens</button>
+          <button class="tg" data-f="rescue">Resgates</button>
+          <button class="tg" data-f="roads">Estradas</button>
+          <button class="tg amber" id="rangeBtn" title="Pausa e mostra as mensagens entre dois instantes">Intervalo</button>
+        </div>
+        <div class="range" id="rangeBar">
+          de <input type="number" id="rangeA" step="0.1" min="0"> a <input type="number" id="rangeB" step="0.1" min="0"> min
+          <span class="cnt" id="rangeCnt"></span>
+        </div>
+      </div>
+      <div class="msgs" id="msgs"><span class="empty">Sem mensagens.</span></div>
+    </section>
+  </aside>
+</div>
+
+<section class="card timeline">
+  <div class="head"><h2>Linha temporal</h2><span class="hint">clica para ir a esse instante</span></div>
+  <svg id="tl" viewBox="0 0 1000 172" preserveAspectRatio="none" role="img" aria-label="Linha temporal"></svg>
+</section>
+
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- estado
+const S = {
+  run: null, t: 0, playing: false, speed: 10, last: null, selected: null,
+  layers: { routes: true, msgs: true, labels: true, vision: true, real: false, votes: true }, feed: "all",
+};
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const COLORS = { warehouse: "#3B82F6", dp: "#F97316", truck: "#F59E0B", drone: "#14B8A6",
+                 scout: "#8B5CF6", ambulance: "#E5484D", hospital: "#E5484D" };
+const TINT = { warehouse: "#E0ECFF", dp: "#FFEDDF", truck: "#FFF4DC", drone: "#DDF7F3",
+               scout: "#EDE9FE", ambulance: "#FDE8E8" };
+const ICON = { warehouse: "i-warehouse", dp: "i-dp", truck: "i-truck", drone: "i-drone",
+               scout: "i-scout", ambulance: "i-ambulance" };
+const KIND_PT = { warehouse: "Armazém", dp: "Ponto de distribuição", truck: "Camião",
+                  drone: "Drone", scout: "Scout", ambulance: "Ambulância" };
+const LABEL_BG = { warehouse: "#1E3A8A", dp: "#9A3412", hospital: "#B91C1C" };
+
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const fmtT = (t) => t.toFixed(1).replace(".", ",") + " min";
+const short = (jid) => (jid || "").split("@")[0].replace(/_\d+$/, "");
+function upper(arr, t, key = "t") { // primeiro índice com arr[i][key] > t
+  let lo = 0, hi = arr.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m][key] <= t) lo = m + 1; else hi = m; }
+  return lo;
+}
+function mulberry(seed) {
+  let a = (Number(seed) || 1) >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// ---------------------------------------------------------------- leitura
+function parseRun(text) {
+  const events = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try { events.push(JSON.parse(line)); } catch (e) { /* linha inválida */ }
+  }
+  const start = events.find((e) => e.event === "run_start");
+  if (!start) throw new Error("O ficheiro não tem run_start.");
+  if (!start.nodes || !start.edges) throw new Error("O run_start não traz o mapa. Corre outra vez main.py.");
+  events.sort((a, b) => a.t - b.t);
+  const end = events.find((e) => e.event === "run_end");
+  const duration = end ? end.t : (start.sim_duration_min || 900);
+  const speeds = start.speeds || { truck: 40, drone: 90, scout: 90, ambulance: 40 };
+  const nodes = start.nodes;
+
+  // Agentes (nome legível: truck0 -> Camião 1)
+  const agents = {};
+  const mk = (jid, kind, node) => {
+    const n = short(jid), num = parseInt((n.match(/\d+$/) || ["0"])[0], 10) + 1;
+    let name = n;
+    if (kind === "dp") name = `DP ${node}`;
+    else if (kind === "warehouse") name = `Armazém ${node}`;
+    else if (kind === "df") name = "DF (páginas amarelas)";
+    else if (KIND_PT[kind]) name = `${KIND_PT[kind]} ${num}`;
+    return { jid, kind, node, name, segs: [], events: [] };
+  };
+  for (const [jid, a] of Object.entries(start.agents || {})) agents[jid] = mk(jid, a.kind, a.node);
+  const agentOf = (jid) => {
+    if (!agents[jid]) {
+      const n = short(jid);
+      const kind = n.startsWith("truck") ? "truck" : n.startsWith("drone") ? "drone" :
+        n.startsWith("amb") ? "ambulance" : n.startsWith("scout") ? "scout" :
+        n.startsWith("dp") ? "dp" : n.startsWith("wh") ? "warehouse" : "other";
+      agents[jid] = mk(jid, kind, null);
+    }
+    return agents[jid];
+  };
+
+  // Deslocações -> segmentos [t0, t1, de, para]
+  const lastPos = {};
+  const accidents = [];
+  for (const a of Object.values(agents)) if (a.node && nodes[a.node]) lastPos[a.jid] = nodes[a.node];
+  for (const e of events) {
+    if (e.agent === "world") continue;
+    const a = agentOf(e.agent);
+    a.events.push(e);
+    if (e.event === "scout_exploration_started" && nodes[e.node]) {
+      lastPos[a.jid] = nodes[e.node]; a.node = e.node;
+    }
+    // Estrada cortada a meio do caminho: vai até ao ponto onde soube e volta
+    if (e.event === "road_cut_midway" && nodes[e.origin] && nodes[e.destination]) {
+      const from = nodes[e.origin], dst = nodes[e.destination], f = e.fraction;
+      const mid = [from[0] + (dst[0] - from[0]) * f, from[1] + (dst[1] - from[1]) * f];
+      const d = e.minutes_each_way;
+      a.segs.push({ t0: e.t - 2 * d, t1: e.t - d, from, to: mid });
+      a.segs.push({ t0: e.t - d, t1: e.t, from: mid, to: from });
+      lastPos[a.jid] = from;
+      continue;
+    }
+    // Acidente: vai até ao ponto do acidente e fica lá imobilizado; quando
+    // volta ao serviço retoma a partir do nó de partida
+    if (e.event === "transport_accident" && nodes[e.origin] && nodes[e.destination]) {
+      const from = nodes[e.origin], dst = nodes[e.destination], f = e.fraction;
+      const at = [from[0] + (dst[0] - from[0]) * f, from[1] + (dst[1] - from[1]) * f];
+      const v = speeds[a.kind] || 50;
+      const dur = e.travelled_km != null ? (e.travelled_km / v) * 60 : 0;
+      a.segs.push({ t0: Math.max(0, e.t - dur), t1: e.t, from, to: at });
+      lastPos[a.jid] = at;
+      accidents.push({ t: e.t, at, jid: a.jid, until: null });
+      continue;
+    }
+    if (e.event === "transport_back_in_service" && nodes[e.node]) {
+      a.segs.push({ t0: e.t, t1: e.t + 0.5, from: lastPos[a.jid] || nodes[e.node], to: nodes[e.node] });
+      lastPos[a.jid] = nodes[e.node];
+      const acc = accidents.filter((x) => x.jid === a.jid && x.until == null).pop();
+      if (acc) acc.until = e.t;
+      continue;
+    }
+    let to = null, km = null;
+    if ((e.event === "transport_movement" || e.event === "ambulance_movement") && nodes[e.destination]) {
+      to = nodes[e.destination]; km = e.distance_km;
+    } else if (e.event === "scout_flight" && e.x != null) {
+      to = [e.x, e.y]; km = e.distance_km;
+    }
+    if (to) {
+      const from = lastPos[a.jid] || to;
+      const v = speeds[a.kind] || 50;
+      const dur = km != null ? (km / v) * 60 : 0;
+      a.segs.push({ t0: Math.max(0, e.t - dur), t1: e.t, from, to });
+      lastPos[a.jid] = to;
+    }
+  }
+
+  // Estradas: cada corte é um intervalo [cutAt, reopenAt). No cenário 3 a
+  // mesma estrada pode cortar e reabrir várias vezes.
+  const cuts = {}; // road_id -> [{cutAt, reopenAt, knownAt, reopenKnownAt}]
+  for (const e of events) {
+    if (e.event === "road_cut" && e.edge) {
+      const id = `${e.edge[0]}-${e.edge[1]}`;
+      (cuts[id] = cuts[id] || []).push({ cutAt: e.t, reopenAt: null, knownAt: null, reopenKnownAt: null });
+    }
+    if (e.event === "road_reopened" && e.edge) {
+      const id = `${e.edge[0]}-${e.edge[1]}`;
+      const last = cuts[id] && cuts[id][cuts[id].length - 1];
+      if (last && last.reopenAt == null) last.reopenAt = e.t;
+    }
+  }
+  for (const e of events) {
+    if ((e.event !== "road_status_shared" && e.event !== "road_inspected") || !cuts[e.road_id]) continue;
+    for (const c of cuts[e.road_id]) {
+      if (e.status === "blocked" && c.knownAt == null && e.t >= c.cutAt && (c.reopenAt == null || e.t < c.reopenAt)) {
+        c.knownAt = e.t; c.knownBy = e.source || "scout";
+      }
+      if (e.status === "clear" && c.reopenAt != null && c.reopenKnownAt == null && e.t >= c.reopenAt) {
+        c.reopenKnownAt = e.t;
+      }
+    }
+  }
+  const cutList = Object.values(cuts).flat();
+
+  const by = (name) => events.filter((e) => e.event === name);
+  const msgs = by("message_sent");
+  // Pedidos de bens: com entregas parciais um pedido tem várias partes
+  // (root_req_id); só está entregue quando todas as partes chegaram.
+  const createdAll = by("resource_request_created");
+  const created = createdAll.filter((e) => !e.root_req_id);
+  const deliveredAt = Object.fromEntries(by("dp_delivery_confirmed").map((e) => [e.req_id, e.t]));
+  const delivered = [];
+  for (const root of created) {
+    const parts = [root.req_id, ...createdAll.filter((e) => e.root_req_id === root.req_id).map((e) => e.req_id)];
+    if (!parts.every((p) => p in deliveredAt)) continue;
+    const done = Math.max(...parts.map((p) => deliveredAt[p]));
+    const lat = done - root.created_at;
+    delivered.push({ t: done, agent: root.agent, req_id: root.req_id, resource: root.resource,
+                     lat, late: lat > root.deadline_min });
+  }
+  delivered.sort((a, b) => a.t - b.t);
+  const lost = events.filter((e) => e.event === "cargo_lost" && /^(truck|drone)/.test(short(e.agent)));
+
+  // BDI dos Scouts: decisões (crenças, desejos, intenção) e fim de cada intenção
+  const bdiEvents = events.filter((e) => /^scout_bdi_/.test(e.event || ""));
+  const intentions = {}; // jid do scout -> [{t0, t1, intention, road, voted, votes}]
+  for (const e of bdiEvents) {
+    const list = (intentions[e.agent] = intentions[e.agent] || []);
+    if (e.event === "scout_bdi_decision") {
+      list.push({ t0: e.t, t1: null, intention: e.intention, road: e.target_road, voted: !!e.voted, votes: e.votes });
+    } else if (e.event === "scout_bdi_intention_completed") {
+      const open = list.filter((x) => x.t1 == null).pop();
+      if (open) open.t1 = e.t;
+    }
+  }
+  // Bateria máxima de cada drone (para mostrar a bateria em percentagem)
+  const batteryCap = {};
+  for (const e of events) if (e.battery_capacity != null) batteryCap[e.agent] = e.battery_capacity;
+
+  // Votação do Scout: cada pedido de votos é uma votação; os votos são
+  // rankings de até SCOUT_VOTE_MAX_ROADS estradas (contagem de Borda).
+  // Uma votação fica aberta até o mesmo Scout pedir votos outra vez.
+  const votingEvents = events.filter((e) => /^scout_vote/.test(e.event || ""));
+  const votes = [], voteById = {};
+  for (const e of votingEvents) {
+    if (e.event === "scout_votes_requested") {
+      const v = { id: e.vote_id, scout: e.agent, t: e.t, end: duration, voters: e.voters,
+                  candidates: e.candidates, ballots: [], picks: [], seen: [] };
+      votes.push(v); voteById[e.vote_id] = v;
+    } else if (e.event === "scout_vote_received" && voteById[e.vote_id]) {
+      voteById[e.vote_id].ballots.push({ t: e.t, voter: e.voter, ranking: e.ranking || [] });
+    }
+  }
+  const explorationEnd = {};
+  for (const e of events) if (e.event === "scout_exploration_completed") explorationEnd[e.agent] = e.t;
+  for (const v of votes) {
+    const next = votes.find((w) => w.scout === v.scout && w.t > v.t);
+    v.end = Math.min(next ? next.t : duration, explorationEnd[v.scout] ?? duration);
+  }
+  const voteOf = (jid, t) => votes.filter((v) => v.scout === jid && v.t <= t && t <= v.end).pop();
+  for (const e of events) {
+    if (e.event === "scout_bdi_decision" && e.voted) {
+      const v = voteOf(e.agent, e.t);
+      if (v) v.picks.push({ t: e.t, road: e.target_road, points: e.votes });
+    } else if (e.event === "road_inspected") {
+      const v = voteOf(e.agent, e.t);
+      if (v) v.seen.push({ t: e.t, road: e.road_id });
+    }
+  }
+
+  return { start, events, duration, nodes, edges: start.edges, agents, cuts, cutList, accidents,
+           msgs, created, delivered, lost, rescues: by("rescue_request_created"),
+           accounted: by("rescue_people_accounted"), bdiEvents, votingEvents, votes, intentions, batteryCap };
+}
+
+// ---------------------------------------------------------------- geometria
+function hull(points) {
+  const p = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.reverse()) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function inPoly(pt, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function segDist(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+// ---------------------------------------------------------------- mapa
+let VIEW = null;
+function buildMap() {
+  const R = S.run, svg = $("map");
+  svg.innerHTML = "";
+  const xs = Object.values(R.nodes).map((p) => p[0]), ys = Object.values(R.nodes).map((p) => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const W = 1000, pad = 70;
+  const sc = (W - 2 * pad) / Math.max(1e-6, maxX - minX);
+  const H = Math.round((maxY - minY) * sc + 2 * pad);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const P = (p) => [pad + (p[0] - minX) * sc, pad + (p[1] - minY) * sc];
+  VIEW = { P, sc };
+
+  const defs = el("defs", {}, svg);
+  const sh = el("filter", { id: "shadow", x: "-50%", y: "-50%", width: "200%", height: "200%" }, defs);
+  el("feDropShadow", { dx: 0, dy: 2, stdDeviation: 2.5, "flood-color": "#000", "flood-opacity": 0.35 }, sh);
+  const gl = el("filter", { id: "glow", x: "-20%", y: "-20%", width: "140%", height: "140%" }, defs);
+  el("feGaussianBlur", { stdDeviation: 4 }, gl);
+
+  const gTerrain = el("g", {}, svg), gRoads = el("g", {}, svg), gVotes = el("g", {}, svg), gCuts = el("g", {}, svg),
+        gRoutes = el("g", {}, svg), gMsgs = el("g", {}, svg), gPlaces = el("g", { filter: "url(#shadow)" }, svg),
+        gAcc = el("g", { filter: "url(#shadow)" }, svg), gVeh = el("g", { filter: "url(#shadow)" }, svg),
+        gLbl = el("g", { "pointer-events": "none", "font-family": "Inter, system-ui, sans-serif", "font-weight": 600 }, svg),
+        gGrp = el("g", { "pointer-events": "none", "font-family": "Inter, system-ui, sans-serif", "font-weight": 600 }, svg);
+  VIEW.g = { gRoads, gVotes, gCuts, gRoutes, gMsgs, gPlaces, gAcc, gVeh, gLbl, gGrp };
+
+  // Terreno: ilha à volta dos nós, curvas de nível, lago e florestas
+  el("rect", { class: "water", x: 0, y: 0, width: W, height: H }, gTerrain);
+  const pts = Object.values(R.nodes).map(P);
+  const hp = hull(pts);
+  const poly = hp.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ");
+  el("polygon", { class: "land", points: poly, "stroke-width": 2 * pad - 20, "stroke-linejoin": "round" }, gTerrain);
+  el("polygon", { class: "contour", points: poly, "stroke-linejoin": "round" }, gTerrain);
+  const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  const inner = hp.map(([x, y]) => [cx + (x - cx) * 0.72, cy + (y - cy) * 0.72]);
+  el("polygon", { class: "contour", points: inner.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" "), "stroke-linejoin": "round" }, gTerrain);
+  const segs = R.edges.map(([u, v]) => [P(R.nodes[u]), P(R.nodes[v])]);
+  const cand = [];
+  for (let x = 20; x < W; x += 26) for (let y = 20; y < H; y += 26) {
+    const p = [x, y];
+    if (!inPoly(p, hp)) continue;
+    let c = Infinity;
+    for (const [a, b] of segs) c = Math.min(c, segDist(p, a, b));
+    for (const q of pts) c = Math.min(c, Math.hypot(p[0] - q[0], p[1] - q[1]) - 8);
+    if (c > 24) cand.push({ p, c });
+  }
+  const rnd = mulberry(R.start.seed);
+  cand.sort((a, b) => b.c - a.c);
+  const used = [];
+  if (cand.length && cand[0].c > 40) {
+    const L = cand[0], r = Math.min(L.c - 12, 58);
+    el("ellipse", { class: "lake", cx: L.p[0], cy: L.p[1], rx: r, ry: r * 0.62 }, gTerrain);
+    used.push({ p: L.p, r: r + 20 });
+  }
+  const pool = cand.slice(1).sort(() => rnd() - 0.5);
+  for (const k of pool) {
+    if (used.length >= 12) break;
+    if (used.some((u) => Math.hypot(u.p[0] - k.p[0], u.p[1] - k.p[1]) < u.r + 50)) continue;
+    const r = Math.min((k.c - 6) / 1.5, 22);
+    const g = el("g", { class: "forest" }, gTerrain);
+    el("circle", { cx: k.p[0], cy: k.p[1], r }, g);
+    el("circle", { cx: k.p[0] + r * 0.55, cy: k.p[1] - r * 0.35, r: r * 0.72 }, g);
+    el("circle", { cx: k.p[0] - r * 0.4, cy: k.p[1] + r * 0.45, r: r * 0.6 }, g);
+    used.push({ p: k.p, r });
+  }
+
+  // Estradas: berma, asfalto e traço ao meio
+  const d = segs.map(([a, b]) => `M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`).join("");
+  el("path", { class: "roadEdge", d }, gRoads);
+  el("path", { class: "road", d }, gRoads);
+  el("path", { class: "roadLine", d }, gRoads);
+
+  VIEW.cutEls = {};
+  for (const id of Object.keys(R.cuts)) {
+    const [u, v] = id.split("-");
+    if (!R.nodes[u] || !R.nodes[v]) continue;
+    const [x1, y1] = P(R.nodes[u]), [x2, y2] = P(R.nodes[v]);
+    const line = el("line", { x1, y1, x2, y2, stroke: "#E5484D", "stroke-width": 5, "stroke-linecap": "round", "stroke-dasharray": "9 6" }, gCuts);
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    const x = el("g", { transform: `translate(${mx.toFixed(1)} ${my.toFixed(1)})`, filter: "url(#shadow)" }, gCuts);
+    el("circle", { r: 10, fill: "#fff" }, x);
+    el("path", { d: "M-4 -4L4 4M4 -4L-4 4", stroke: "#E5484D", "stroke-width": 2.6, "stroke-linecap": "round" }, x);
+    VIEW.cutEls[id] = { line, x };
+  }
+
+  // Locais (armazéns, DPs, hospital)
+  const label = (x, y, text, bg) => {
+    const w = text.length * 6.4 + 16;
+    el("rect", { x: x - w / 2, y, width: w, height: 18, rx: 9, fill: bg }, gLbl);
+    const tx = el("text", { x, y: y + 13, "text-anchor": "middle", fill: "#fff", "font-size": 11 }, gLbl);
+    tx.textContent = text;
+  };
+  VIEW.place = {};
+  for (const a of Object.values(R.agents)) {
+    if (!(a.kind === "warehouse" || a.kind === "dp") || !R.nodes[a.node]) continue;
+    const [x, y] = P(R.nodes[a.node]);
+    const g = el("g", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, tabindex: 0, role: "button",
+                        "aria-label": a.name, style: "cursor:pointer" }, gPlaces);
+    el("rect", { class: "badge", x: -21, y: -21, width: 42, height: 42, rx: 12, fill: "#fff" }, g);
+    el("use", { href: `#${ICON[a.kind]}`, x: -16, y: -17, width: 32, height: 32 }, g);
+    g.addEventListener("click", () => select(a.jid));
+    g.addEventListener("keydown", (ev) => { if (ev.key === "Enter") select(a.jid); });
+    VIEW.place[a.jid] = g;
+    label(x, y + 25, a.name, LABEL_BG[a.kind]);
+  }
+  const hosp = R.start.hospital;
+  if (hosp && R.nodes[hosp]) {
+    const [x, y] = P(R.nodes[hosp]);
+    const g = el("g", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` }, gPlaces);
+    el("rect", { x: -23, y: -23, width: 46, height: 46, rx: 12, fill: "#fff" }, g);
+    el("use", { href: "#i-hospital", x: -18, y: -19, width: 36, height: 36 }, g);
+    label(x, y + 27, "Hospital", LABEL_BG.hospital);
+  }
+
+  // Veículos
+  VIEW.veh = {};
+  VIEW.vision = {};
+  for (const a of Object.values(R.agents)) {
+    if (!["truck", "drone", "scout", "ambulance"].includes(a.kind)) continue;
+    if (a.kind === "scout") {
+      VIEW.vision[a.jid] = el("circle", { r: 5 * sc, fill: "#8B5CF6", "fill-opacity": 0.14, stroke: "#8B5CF6",
+                                          "stroke-width": 1.5, "stroke-dasharray": "4 5" }, gRoutes);
+    }
+    const g = el("g", { tabindex: 0, role: "button", "aria-label": a.name, style: "cursor:pointer" }, gVeh);
+    const halo = el("circle", { r: 25, fill: COLORS[a.kind], "fill-opacity": 0.22, visibility: "hidden" }, g);
+    const badge = el("circle", { class: "badge", r: 15, fill: "#fff", stroke: COLORS[a.kind], "stroke-width": 2.5 }, g);
+    el("use", { href: `#${ICON[a.kind]}`, x: -11, y: -11, width: 22, height: 22 }, g);
+    const warn = el("use", { href: "#i-crash", x: 6, y: -24, width: 16, height: 16, visibility: "hidden" }, g);
+    g.addEventListener("click", () => select(a.jid));
+    g.addEventListener("keydown", (ev) => { if (ev.key === "Enter") select(a.jid); });
+    const lbl = el("text", { class: "vlabel", "text-anchor": "middle", "font-size": 11 }, gLbl);
+    lbl.textContent = a.name;
+    VIEW.veh[a.jid] = { g, halo, badge, warn, lbl };
+  }
+}
+
+function posAt(a, t) {
+  const segs = a.segs;
+  const i = upper(segs, t, "t0") - 1;
+  if (i < 0) return a.node && S.run.nodes[a.node] ? S.run.nodes[a.node] : (segs[0] ? segs[0].from : null);
+  const s = segs[i];
+  if (t >= s.t1 || s.t1 === s.t0) return s.to;
+  const f = (t - s.t0) / (s.t1 - s.t0);
+  return [s.from[0] + (s.to[0] - s.from[0]) * f, s.from[1] + (s.to[1] - s.from[1]) * f];
+}
+function movingAt(a, t) {
+  const i = upper(a.segs, t, "t0") - 1;
+  return i >= 0 && t < a.segs[i].t1 ? a.segs[i] : null;
+}
+function outOfService(a, t) {
+  return S.run.accidents.find((x) => x.jid === a.jid && t >= x.t && (x.until == null || t < x.until)) || null;
+}
+
+function drawMap() {
+  const R = S.run, t = S.t, { P } = VIEW;
+  // Cortes
+  for (const [id, list] of Object.entries(R.cuts)) {
+    const e = VIEW.cutEls[id]; if (!e) continue;
+    const c = list.find((c) => t >= c.cutAt && (c.reopenAt == null || t < c.reopenAt));
+    const active = !!c;
+    const known = active && c.knownAt != null && t >= c.knownAt;
+    const show = active && (known || S.layers.real);
+    e.line.setAttribute("visibility", show ? "visible" : "hidden");
+    e.x.setAttribute("visibility", show ? "visible" : "hidden");
+    e.line.setAttribute("opacity", known ? 1 : 0.45);
+  }
+  // Votação em curso de cada Scout: estradas com pontos de Borda
+  const gv = VIEW.g.gVotes; gv.innerHTML = "";
+  if (S.layers.votes) {
+    for (const v of activeVotes(t)) {
+      const scores = bordaAt(v, t), seen = seenAt(v, t);
+      const pick = v.picks.filter((x) => x.t <= t).pop();
+      const max = Math.max(1, ...Object.values(scores));
+      for (const [road, pts] of Object.entries(scores)) {
+        const [u, w] = road.split("-");
+        if (!R.nodes[u] || !R.nodes[w]) continue;
+        const [x1, y1] = P(R.nodes[u]), [x2, y2] = P(R.nodes[w]);
+        const done = seen.has(road), chosen = pick && pick.road === road && !done;
+        const col = done ? "#14B8A6" : "#F59E0B";
+        el("line", { x1, y1, x2, y2, stroke: col, "stroke-width": 8 + 10 * (pts / max), "stroke-linecap": "round",
+                     "stroke-opacity": done ? 0.25 : 0.4, filter: chosen ? "url(#glow)" : "" }, gv);
+        if (chosen) el("line", { x1, y1, x2, y2, stroke: "#FCD34D", "stroke-width": 3, "stroke-linecap": "round", "stroke-dasharray": "10 6" }, gv);
+        const txt = `${done ? "✓ " : ""}${pts} pts`, wpx = txt.length * 6.6 + 12;
+        const g = el("g", { transform: `translate(${((x1 + x2) / 2).toFixed(1)} ${((y1 + y2) / 2).toFixed(1)})`, filter: "url(#shadow)" }, gv);
+        el("rect", { x: -wpx / 2, y: -9, width: wpx, height: 18, rx: 9, fill: done ? "#0F766E" : (chosen ? "#FCD34D" : "#F59E0B") }, g);
+        const tx = el("text", { y: 4, "text-anchor": "middle", "font-size": 11, "font-weight": 700,
+                                "font-family": "Inter, system-ui, sans-serif", fill: done ? "#fff" : "#1F1300" }, g);
+        tx.textContent = txt;
+      }
+    }
+  }
+  // Acidentes (no sítio onde aconteceram, enquanto o veículo está imobilizado)
+  const ga = VIEW.g.gAcc; ga.innerHTML = "";
+  for (const x of R.accidents) {
+    if (t < x.t || (x.until != null && t >= x.until)) continue;
+    const [px, py] = P(x.at);
+    const g = el("g", { transform: `translate(${px.toFixed(1)} ${py.toFixed(1)})` }, ga);
+    el("circle", { r: 26, fill: "#FACC15", "fill-opacity": 0.25 }, g);
+  }
+  // Veículos parados no mesmo sítio: dispostos em roda à volta desse ponto
+  const placed = [];
+  for (const a of Object.values(R.agents)) {
+    const v = VIEW.veh[a.jid]; if (!v) continue;
+    const p = posAt(a, t);
+    if (!p) { v.g.setAttribute("visibility", "hidden"); v.lbl.setAttribute("visibility", "hidden"); continue; }
+    const [x, y] = P(p);
+    placed.push({ a, v, x, y, cx: x, cy: y, group: null });
+  }
+  const groups = [];
+  for (const it of placed) {
+    const gq = groups.find((g) => Math.hypot(g.x - it.x, g.y - it.y) < 10);
+    if (gq) gq.items.push(it); else groups.push({ x: it.x, y: it.y, items: [it] });
+  }
+  const gg = VIEW.g.gGrp; gg.innerHTML = "";
+  const nodePts = Object.values(R.nodes).map(P);
+  for (const g of groups) {
+    if (g.items.length < 2) continue;
+    const onPlace = nodePts.some((q) => Math.hypot(q[0] - g.x, q[1] - g.y) < 3);
+    const n = g.items.length;
+    // num local (armazém, DP...) ficam por cima dele, para não taparem o nome
+    const span = onPlace ? Math.min(Math.PI * 1.6, 0.85 * (n - 1)) : 2 * Math.PI * (1 - 1 / n);
+    const r = (onPlace ? 36 : 20) + Math.max(0, n - (onPlace ? 5 : 4)) * 5;
+    g.items.forEach((it, k) => {
+      const ang = -Math.PI / 2 - span / 2 + (n > 1 ? (span * k) / (n - 1) : 0);
+      it.x = g.x + r * Math.cos(ang); it.y = g.y + r * Math.sin(ang); it.group = g;
+    });
+    if (!onPlace) {
+      const tx = el("text", { class: "vlabel", x: g.x.toFixed(1), y: (g.y + r + 30).toFixed(1), "text-anchor": "middle", "font-size": 11 }, gg);
+      tx.textContent = `${n} veículos`;
+      tx.setAttribute("visibility", S.layers.labels ? "visible" : "hidden");
+    }
+  }
+  // Veículos e rotas
+  const gr = VIEW.g.gRoutes;
+  gr.querySelectorAll(".rt").forEach((n) => n.remove());
+  for (const it of placed) {
+    const { a, v, x, y } = it;
+    const sel = S.selected === a.jid;
+    v.g.setAttribute("visibility", "visible");
+    v.g.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})${sel ? " scale(1.2)" : ""}`);
+    v.halo.setAttribute("visibility", sel ? "visible" : "hidden");
+    v.badge.setAttribute("stroke-width", sel ? 3.5 : 2.5);
+    v.warn.setAttribute("visibility", outOfService(a, t) ? "visible" : "hidden");
+    v.lbl.setAttribute("x", x.toFixed(1)); v.lbl.setAttribute("y", (y + (sel ? 34 : 29)).toFixed(1));
+    v.lbl.setAttribute("visibility", (S.layers.labels && !it.group) || sel ? "visible" : "hidden");
+    if (a.kind === "scout") {
+      const c = VIEW.vision[a.jid];
+      c.setAttribute("cx", it.cx); c.setAttribute("cy", it.cy);
+      c.setAttribute("visibility", S.layers.vision ? "visible" : "hidden");
+    }
+    const votedTrip = a.kind === "scout" && scoutIntentionAt(a.jid, t)?.voted;
+    if (a.kind === "scout") {
+      v.lbl.textContent = votedTrip ? `${a.name} · votada` : a.name;
+      v.badge.setAttribute("stroke", votedTrip ? "#F59E0B" : COLORS.scout);
+    }
+    if (!S.layers.routes && !sel) continue;
+    const seg = movingAt(a, t);
+    const air = a.kind === "drone" || a.kind === "scout";
+    const rc = votedTrip ? "#F59E0B" : COLORS[a.kind];
+    if (sel) {
+      // percurso que falta até às próximas paragens (troço atual + seguintes)
+      const i = upper(a.segs, t, "t0");
+      const next = a.segs.slice(i, i + 6).filter((s) => s.t0 - t < 240);
+      let dd = "";
+      if (seg) { const [x2, y2] = P(seg.to); dd = `M${x} ${y}L${x2} ${y2}`; }
+      if (dd) {
+        el("path", { class: "rt", d: dd, fill: "none", stroke: rc, "stroke-width": 12, "stroke-opacity": 0.35, "stroke-linecap": "round", filter: "url(#glow)" }, gr);
+        el("path", { class: "rt", d: dd, fill: "none", stroke: rc, "stroke-width": 4.5, "stroke-linecap": "round" }, gr);
+      }
+      if (next.length) {
+        const pts = next.map((s) => P(s.to));
+        const start = seg ? P(seg.to) : [x, y];
+        const nd = `M${start[0]} ${start[1]}` + pts.map((q) => `L${q[0]} ${q[1]}`).join("");
+        el("path", { class: "rt", d: nd, fill: "none", stroke: rc, "stroke-width": 3, "stroke-dasharray": "2 8", "stroke-linecap": "round", "stroke-linejoin": "round" }, gr);
+      }
+    } else if (seg) {
+      const [x2, y2] = P(seg.to);
+      el("line", { class: "rt", x1: x, y1: y, x2, y2, stroke: rc, "stroke-width": air ? 2.2 : 3,
+                   "stroke-dasharray": air ? "1 7" : "", "stroke-linecap": "round", opacity: 0.75 }, gr);
+    }
+  }
+  // Mensagens recentes (sem as periódicas)
+  const gm = VIEW.g.gMsgs; gm.innerHTML = "";
+  if (S.layers.msgs) {
+    const hi = upper(R.msgs, t);
+    for (let i = hi - 1; i >= 0 && R.msgs[i].t > t - 2; i--) {
+      const m = R.msgs[i];
+      if (["status_update", "road_report", "ambulance_status_update", "stock_reservation_keepalive"].includes(m.msg_type)) continue;
+      const a = R.agents[m.agent], b = R.agents[m.receiver];
+      if (!a || !b) continue;
+      const pa = posAt(a, t), pb = posAt(b, t);
+      if (!pa || !pb) continue;
+      const [x1, y1] = P(pa), [x2, y2] = P(pb);
+      const age = (t - m.t) / 2;
+      el("line", { x1, y1, x2, y2, stroke: perfColor(m.performative), "stroke-width": 1.8,
+                   opacity: (1 - age) * 0.85, "stroke-dasharray": "2 4", "stroke-linecap": "round" }, gm);
+    }
+  }
+}
+function perfColor(p) {
+  return { cfp: "#3B82F6", propose: "#14B8A6", accept_proposal: "#22C55E", reject_proposal: "#F97316",
+           refuse: "#F97316", failure: "#E5484D", cancel: "#E5484D", inform: "#8B5CF6", request: "#F59E0B" }[p] || "#8B98A9";
+}
+
+// ---------------------------------------------------------------- painéis
+function select(jid) { S.selected = jid; render(); }
+// Desselecionar: botão × na ficha do agente ou tecla Esc
+document.addEventListener("click", (ev) => { if (ev.target && ev.target.id === "dclose") select(null); });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && S.selected) select(null); });
+function icon(kind, size) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><use href="#${ICON[kind] || "i-truck"}"/></svg>`;
+}
+function placeName(node) {
+  const a = Object.values(S.run.agents).find((x) => (x.kind === "dp" || x.kind === "warehouse") && x.node === node);
+  if (a) return a.name;
+  if (node === S.run.start.hospital) return "Hospital";
+  return node;
+}
+
+function drawDetail() {
+  const box = $("detail");
+  const a = S.selected && S.run.agents[S.selected];
+  if (!a) {
+    box.innerHTML = `<div class="dbody"><h2>Agente</h2><p class="hint">Clica num veículo, armazém ou ponto de distribuição no mapa.</p></div>`;
+    return;
+  }
+  const t = S.t, evs = a.events.slice(0, upper(a.events, t)), fut = a.events.slice(upper(a.events, t));
+  const last = (names) => { for (let i = evs.length - 1; i >= 0; i--) if (names.includes(evs[i].event)) return evs[i]; return null; };
+  const vehicle = ["truck", "drone", "scout", "ambulance"].includes(a.kind);
+  const pos = vehicle ? posAt(a, t) : null, seg = vehicle ? movingAt(a, t) : null;
+  const col = COLORS[a.kind] || "#8B98A9";
+
+  // estado
+  let status = "", sub = KIND_PT[a.kind] || "";
+  const cap = (S.run.start.capacities || { truck: 40, drone: 10, ambulance: 5 })[a.kind];
+  if ((a.kind === "truck" || a.kind === "drone") && cap) sub += ` · capacidade ${cap}`;
+  if (a.kind === "ambulance" && cap) sub += ` · ${cap} lugares`;
+  if (vehicle) {
+    const oos = outOfService(a, t);
+    if (oos) status = `Imobilizado (acidente) até ${Math.round(oos.until ?? S.run.duration)} min`;
+    else if (seg) status = `A caminho de ${placeName(nearestNode(seg.to))}`;
+    else status = `Parado em ${pos ? placeName(nearestNode(pos)) : "—"}`;
+    if (a.kind === "ambulance" && !oos) {
+      const st = last(["ambulance_status_broadcast"]);
+      if (st && st.status !== "available" && !seg) status = "Ocupada";
+    }
+  } else status = a.node;
+
+  const rows = [];
+  let energy = null;
+  if (a.kind === "truck") { const e = last(["truck_fuel_consumed", "truck_fuel_recharged"]); if (e) energy = ["Combustível", e.fuel_remaining, 100]; }
+  if (a.kind === "drone") { const e = last(["drone_battery_consumed", "drone_battery_recharged"]); if (e) energy = ["Bateria", e.battery_remaining, 20]; }
+  if (a.kind === "scout") { const e = last(["scout_flight", "scout_battery_recharged"]); if (e && e.battery_remaining != null) energy = ["Bateria", e.battery_remaining, 20]; }
+  if (a.kind === "ambulance") { const e = last(["ambulance_fuel_consumed", "ambulance_fuel_recharged"]); if (e) energy = ["Combustível", e.fuel_remaining, 100]; }
+
+  let cargo = "", stops = [];
+  if (a.kind === "truck" || a.kind === "drone") {
+    const picked = {}, done = new Set();
+    for (const e of evs) {
+      if (e.event === "cargo_picked_up") picked[e.req_id + e.origin] = e;
+      if (e.event === "delivery_completed" || e.event === "delivery_failed") done.add(e.req_id);
+    }
+    const load = Object.values(picked).filter((e) => !done.has(e.req_id));
+    const n = load.reduce((s, e) => s + e.quantity, 0);
+    cargo = `<div class="meter"><div class="top"><span>Carga</span><span>${n} / ${cap || "?"}</span></div>
+      <div class="tags">${load.length ? load.map((e) => `<span class="tag">${esc(e.resource)} ×${e.quantity}</span>`).join("") : '<span class="hint">vazio</span>'}</div></div>`;
+    rows.push(["Entregas feitas", String(evs.filter((e) => e.event === "delivery_completed").length)]);
+    for (const e of fut) {
+      if (stops.length >= 3) break;
+      if (e.event === "cargo_picked_up") stops.push({ kind: "warehouse", where: placeName(e.origin), what: `recolher ${e.resource} ×${e.quantity}`, eta: e.t - t });
+      if (e.event === "delivery_completed") stops.push({ kind: "dp", where: placeName(e.destination), what: `entregar ${e.resource} ×${e.delivered_quantity}`, eta: e.t - t });
+      if (e.event === "delivery_failed") break;
+    }
+  }
+  if (a.kind === "ambulance") {
+    const m = last(["rescue_mission_started"]);
+    if (m) rows.push(["Última missão", `${m.people} pessoas · grav. ${m.severity} · ${placeName(m.destination)}`]);
+    rows.push(["Missões concluídas", String(evs.filter((e) => e.event === "rescue_completed").length)]);
+    for (const e of fut) {
+      if (stops.length >= 2) break;
+      if (e.event === "rescue_scene_reached") stops.push({ kind: "dp", where: "Local do resgate", what: `${e.people} pessoas · grav. ${e.severity}`, eta: e.t - t });
+      if (e.event === "rescue_completed" && e.result === "transport_completed") stops.push({ kind: "ambulance", where: "Hospital", what: "deixar os doentes", eta: e.t - t });
+    }
+  }
+  if (a.kind === "scout") {
+    const seen = evs.filter((e) => e.event === "road_inspected");
+    const rounds = evs.filter((e) => e.event === "scout_round_completed").length;
+    rows.push(["Estradas vistas", `${new Set(seen.map((e) => e.road_id)).size} / ${S.run.edges.length}`]);
+    if (rounds) rows.push(["Voltas completas", String(rounds)]);
+    rows.push(["Cortes vistos", String(seen.filter((e) => e.status === "blocked").length)]);
+  }
+  if (a.kind === "dp") {
+    const mine = S.run.created.filter((e) => e.agent === a.jid && e.t <= t);
+    const del = S.run.delivered.filter((e) => e.agent === a.jid && e.t <= t);
+    rows.push(["Pedidos de bens", `${del.length} entregues de ${mine.length}`]);
+    const resc = S.run.rescues.filter((e) => e.agent === a.jid && e.t <= t);
+    if (resc.length) {
+      const ppl = resc.reduce((s, e) => s + e.total_people, 0);
+      const got = S.run.accounted.filter((e) => e.agent === a.jid && e.t <= t).reduce((s, e) => s + e.people, 0);
+      rows.push(["Pessoas", `${got} resgatadas de ${ppl}`]);
+    }
+  }
+  if (a.kind === "warehouse") {
+    const picks = S.run.events.filter((e) => e.event === "cargo_picked_up" && e.origin === a.node && e.t <= t);
+    const out = {}; for (const e of picks) out[e.resource] = (out[e.resource] || 0) + e.quantity;
+    rows.push(["Saídas", Object.keys(out).length ? Object.entries(out).map(([k, v]) => `${k} ${v}`).join(" · ") : "nenhuma"]);
+  }
+
+  const NOISY = ["message_sent", "status_update_sent", "transport_status_received", "road_report_received",
+                 "road_report_source", "transport_movement", "ambulance_movement", "truck_fuel_consumed",
+                 "drone_battery_consumed", "ambulance_fuel_consumed", "scout_road_info_received", "road_cut_midway",
+                 "stock_reservation_renewed", "ambulance_status_broadcast"];
+  const recent = evs.filter((e) => !NOISY.includes(e.event)).slice(-12).reverse();
+  const pct = energy ? Math.max(0, Math.min(100, energy[1] / energy[2] * 100)) : 0;
+  box.innerHTML = `
+    <div class="dhead" style="background:linear-gradient(135deg, ${col}2E, ${col}05)">
+      <button class="dclose" id="dclose" title="Desselecionar (Esc)" aria-label="Desselecionar agente">×</button>
+      <div class="pic" style="background:${TINT[a.kind] || "#F1F5F9"}">${icon(a.kind, 72)}</div>
+      <div class="who"><h2>${esc(a.name)}</h2><span class="sub">${esc(sub)}</span>
+        <span class="pill" style="background:${col}29;color:#fff">${esc(status)}</span></div>
+    </div>
+    <div class="dbody">
+      ${energy ? `<div class="meter"><div class="top"><span>${energy[0]}</span><span>${(+energy[1]).toFixed(1)} / ${energy[2]}</span></div>
+        <div class="bar"><i style="width:${pct}%;background:linear-gradient(90deg, ${col}, ${col}AA)"></i></div></div>` : ""}
+      ${cargo}
+      ${rows.length ? `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : ""}
+      ${stops.length ? `<span class="sect">Próximas paragens</span>${stops.map((s) => `
+        <div class="stop">${icon(s.kind, 30)}<div class="what"><b>${esc(s.where)}</b><span>${esc(s.what)}</span></div>
+        <span class="eta">${Math.max(0, Math.round(s.eta))} min</span></div>`).join("")}` : ""}
+      <span class="sect">Últimos eventos</span>
+      <div class="evlist">${recent.map((e) => `<div><time>${e.t.toFixed(1)}</time><span>${esc(describe(e))}</span></div>`).join("") || '<span class="empty">—</span>'}</div>
+    </div>`;
+}
+function nearestNode(p) {
+  let best = null, bd = Infinity;
+  for (const [n, q] of Object.entries(S.run.nodes)) { const d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2; if (d < bd) { bd = d; best = n; } }
+  return best;
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function describe(e) {
+  const d = {
+    cargo_picked_up: () => `carregou ${e.resource} ×${e.quantity} em ${e.origin}`,
+    delivery_completed: () => `entregou em ${e.destination}`,
+    truck_fuel_recharged: () => `abasteceu em ${e.node}`,
+    drone_battery_recharged: () => `recarregou em ${e.node}`,
+    scout_battery_recharged: () => `recarregou em ${e.warehouse}`,
+    truck_road_blocked: () => e.midway ? `${e.road_id} cortou a meio do caminho: voltou para trás` : `encontrou ${e.road_id} cortada`,
+    ambulance_road_blocked: () => e.midway ? `${e.road_id} cortou a meio do caminho: voltou para trás` : `encontrou ${e.road_id} cortada`,
+    road_status_shared: () => `avisou que ${e.road_id} está ${e.status === "blocked" ? "cortada" : "livre"}`,
+    road_inspected: () => `viu ${e.road_id}: ${e.status === "blocked" ? "cortada" : (e.previous === "blocked" ? "voltou a abrir" : "livre")}`,
+    scout_round_completed: () => `terminou a volta ${e.round}`,
+    rescue_mission_started: () => `missão: ${e.people} pessoas (grav. ${e.severity}) em ${e.destination}`,
+    rescue_scene_reached: () => `chegou ao local`,
+    rescue_completed: () => e.result === "transport_completed" ? "levou ao hospital" : "assistência concluída",
+    ambulance_fuel_recharged: () => `abasteceu em ${e.node}`,
+    resource_request_created: () => `pediu ${e.resource} ×${e.quantity}`,
+    dp_delivery_confirmed: () => `recebeu ${e.resource} ×${e.delivered_quantity}`,
+    partial_delivery_accepted: () => `aceitou entrega parcial: ${e.delivered_quantity} de ${e.quantity} (pede de novo ${e.missing_quantity})`,
+    rescue_request_created: () => `pedido de resgate: ${e.total_people} pessoas (grav. ${e.severity})`,
+    rescue_proposal_sent: () => `propôs-se para um resgate (ETA ${Math.round(e.eta_min)} min)`,
+    rescue_proposal_rejected: () => "proposta recusada pelo DP",
+    rescue_execution_error: () => `missão falhou: ${e.error}`,
+    rescue_assignment_accepted: () => `escolheu ${nameOfJid(e.ambulance_id)} (ETA ${Math.round(e.eta_min)} min)`,
+    rescue_cfp_sent: () => `pediu ambulância para ${e.people} pessoas (grav. ${e.severity})`,
+    transport_selected: () => `escolheu ${nameOfJid(e.transport_id)}`,
+    delivery_confirmation_sent: () => "confirmou a entrega",
+    scout_exploration_started: () => `começou a vistoria em ${e.node}`,
+    scout_exploration_completed: () => "terminou a vistoria",
+    agent_ready: () => "pronto",
+    transport_accident: () => `acidente entre ${e.origin} e ${e.destination}`,
+    transport_out_of_service: () => `imobilizado ${e.minutes} min depois do acidente`,
+    transport_back_in_service: () => "voltou ao serviço",
+    delivery_failed: () => `entrega falhou (${e.reason})`,
+    cargo_lost: () => `perdeu ${e.quantity} unidades no acidente`,
+    pickup_reverted: () => `recolha recusada pelo armazém em ${e.origin}`,
+    partial_delivery_authorized: () => `autorizou entrega parcial: ${e.authorized_quantity} de ${e.quantity}`,
+    stock_shortage_partial: () => `sem stock que chegue: pede ${e.available_quantity} de ${e.requested_quantity}`,
+    order_closed_with_shortage: () => `encomenda fechada com ${e.missing_quantity} unidades em falta (sem stock)`,
+    dp_delivery_failed: () => `entrega falhou (${e.reason})`,
+    scout_flight: () => e.reason === "recharge" ? "voou para recarregar" : `voou ${e.distance_km} km`,
+    df_registered: () => `registou ${nameOfJid(e.agent_id)} (${e.service})`,
+    df_search_answered: () => `respondeu à procura de ${nameOfJid(e.requester)} (${e.results} agentes)`,
+    df_directory_received: () => `recebeu o diretório do DF (${e.agents} agentes)`,
+    scout_votes_requested: () => `pediu votos a ${e.voters} agentes (${e.candidates} estradas candidatas)`,
+    scout_vote_received: () => `recebeu o voto de ${nameOfJid(e.voter)}: ${(e.ranking || []).join(" › ")}`,
+    scout_vote_cast: () => `votou para ${nameOfJid(e.scout_id)} ver ${(e.ranking || []).join(" › ")}`,
+    scout_bdi_decision: () => e.intention === "inspect_road"
+      ? `BDI: decidiu ver ${e.target_road}${e.voted ? ` (votada, ${e.votes} pontos)` : ""}`
+      : `BDI: ${intentionLabel(e.intention).toLowerCase()}`,
+    scout_bdi_intention_completed: () => `BDI: concluiu "${intentionLabel(e.intention).toLowerCase()}"`,
+  }[e.event];
+  return d ? d() : e.event.replace(/_/g, " ");
+}
+
+const FEED_GROUPS = {
+  goods: (m) => /^(resource_request|warehouse_response|stock_reservation|reservation_response|cancellation|cancellation_response|transport_request|transport_response|delivery_|pickup_|cargo_)/.test(m.msg_type),
+  rescue: (m) => m.msg_type.startsWith("rescue") || m.msg_type === "ambulance_status_update",
+  roads: (m) => m.msg_type === "road_report" || m.msg_type.startsWith("scout_vote"),
+};
+function nameOfJid(jid) { const a = S.run.agents[jid]; return a ? a.name : short(jid); }
+function drawFeed() {
+  const R = S.run, hi = upper(R.msgs, S.t), out = [];
+  const f = FEED_GROUPS[S.feed];
+  if (S.range) {
+    // Modo intervalo: todas as mensagens entre os dois instantes, pela ordem em que foram enviadas
+    const a = Math.min(S.range[0], S.range[1]), b = Math.max(S.range[0], S.range[1]);
+    const sel = R.msgs.filter((m) => m.t >= a && m.t <= b
+      && !(S.feed === "all" && (m.msg_type === "status_update" || m.msg_type === "stock_reservation_keepalive"))
+      && (!f || f(m)));
+    $("rangeCnt").textContent = `${sel.length} mensagens`;
+    $("msgs").innerHTML = sel.length ? sel.slice(0, 1000).map((m) => `
+    <div class="msg"><time>${m.t.toFixed(2).replace(".", ",")}</time><span class="perf p-${m.performative}">${m.performative.toUpperCase().replace("_PROPOSAL", "")}</span>
+    <span class="txt">${esc(nameOfJid(m.agent))} → ${esc(nameOfJid(m.receiver))} · ${esc(m.msg_type)}${m.status ? " · " + esc(m.status) : ""}</span></div>`).join("")
+      : '<span class="empty">Sem mensagens neste intervalo.</span>';
+    return;
+  }
+  for (let i = hi - 1; i >= 0 && out.length < 150; i--) {
+    const m = R.msgs[i];
+    if (S.feed === "all" && (m.msg_type === "status_update" || m.msg_type === "stock_reservation_keepalive")) continue;
+    if (f && !f(m)) continue;
+    out.push(m);
+  }
+  $("msgs").innerHTML = out.length ? out.map((m) => `
+    <div class="msg"><time>${m.t.toFixed(1).replace(".", ",")}</time><span class="perf p-${m.performative}">${m.performative.toUpperCase().replace("_PROPOSAL", "")}</span>
+    <span class="txt">${esc(nameOfJid(m.agent))} → ${esc(nameOfJid(m.receiver))} · ${esc(m.msg_type)}${m.status ? " · " + esc(m.status) : ""}</span></div>`).join("")
+    : '<span class="empty">Sem mensagens até este instante.</span>';
+}
+
+function displayValue(v) {
+  if (v == null) return "—";
+  if (typeof v === "object") return JSON.stringify(v);
+  return String(v);
+}
+function agentLabel(jid) {
+  if (!jid) return "Sistema";
+  return S.run.agents[jid]?.name || short(jid);
+}
+function desireLabel(value) {
+  const labels = {
+    verify_voted_roads: "Verificar as estradas mais votadas",
+    inspect_unobserved_roads: "Inspecionar estradas ainda por ver",
+    preserve_battery: "Preservar a bateria",
+    maintain_periodic_road_coverage: "Manter o mapa atualizado (nova volta)",
+    complete_initial_road_survey: "Terminar a vistoria",
+  };
+  return labels[value] || String(value || "Objetivo não identificado").replace(/_/g, " ");
+}
+function intentionLabel(value) {
+  const labels = {
+    inspect_road: "Inspecionar uma estrada",
+    recharge: "Ir recarregar a bateria",
+    start_new_round: "Começar uma nova volta",
+    finish_survey: "Terminar a vistoria",
+  };
+  return labels[value] || String(value || "Ação não identificada").replace(/_/g, " ");
+}
+
+// ---------------------------------------------------------------- votação (Borda)
+const SCOUT_VOTE_MAX_ROADS = 3; // igual a config.py: 1.º lugar = 3 pts, 2.º = 2, 3.º = 1
+function bordaAt(v, t) {
+  const s = {};
+  for (const b of v.ballots) {
+    if (b.t > t) continue;
+    b.ranking.slice(0, SCOUT_VOTE_MAX_ROADS).forEach((r, i) => { s[r] = (s[r] || 0) + SCOUT_VOTE_MAX_ROADS - i; });
+  }
+  return s;
+}
+function seenAt(v, t) { return new Set(v.seen.filter((x) => x.t <= t).map((x) => x.road)); }
+function activeVotes(t) {
+  const out = {};
+  for (const v of S.run.votes) if (v.t <= t && t < v.end) out[v.scout] = v;
+  return Object.values(out);
+}
+function scoutIntentionAt(jid, t) {
+  const list = S.run.intentions[jid] || [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const x = list[i];
+    if (x.t0 > t) continue;
+    return x.t1 == null || t < x.t1 ? x : null;
+  }
+  return null;
+}
+
+function drawIntelligence() {
+  const R = S.run, t = S.t;
+  // ---- BDI
+  const bdi = R.bdiEvents.filter((e) => e.t <= t);
+  const decisions = bdi.filter((e) => e.event === "scout_bdi_decision");
+  $("bdiCount").textContent = `${decisions.length} decisões`;
+  const bdiCards = decisions.slice(-6).reverse().map((e) => {
+    const b = e.beliefs || {};
+    const desires = Array.isArray(e.desires) ? e.desires : [];
+    const target = e.target_road ? ` <b>${esc(e.target_road)}</b>` : "";
+    const cap = R.batteryCap[e.agent];
+    const bat = b.battery_remaining == null ? "—"
+      : cap ? `${Math.round((100 * b.battery_remaining) / cap)}%` : `${Number(b.battery_remaining).toFixed(1)} unidades`;
+    const done = scoutIntentionAt(e.agent, t);
+    const live = done && done.t0 === e.t;
+    return `<article class="intel-event">
+      <div class="intel-event-top"><span class="intel-agent">${esc(agentLabel(e.agent))}</span><time>${fmtT(Number(e.t) || 0)}</time></div>
+      <div class="intel-event-name">${esc(intentionLabel(e.intention))}${target}
+        ${e.voted ? `<span class="intel-tag vote">votada · ${esc(e.votes)} pts</span>` : ""}
+        ${live ? `<span class="intel-tag live">em curso</span>` : ""}</div>
+      <div class="intel-sub"><b>Crenças:</b> no nó ${esc(b.node || "—")}, bateria ${bat}, conhece ${esc(b.known_roads ?? "—")} estradas
+        (${esc(b.known_blocked_roads ?? 0)} cortadas), ${esc(b.voted_roads ?? 0)} estradas votadas.
+        <br><b>Desejo:</b> ${desires.length ? desires.map(desireLabel).map(esc).join("; ") : "—"}.
+        <br><b>Intenção:</b> ${esc(intentionLabel(e.intention))}${e.target_road ? " " + esc(e.target_road) : ""}.
+        <br><span class="intel-tag">${esc(e.engine || "BDI")}</span></div>
+    </article>`;
+  });
+  $("bdiPanel").className = bdiCards.length ? "intel-list" : "intel-empty";
+  $("bdiPanel").innerHTML = bdiCards.length ? bdiCards.join("") :
+    "Ainda não há decisões BDI até este instante da simulação.";
+
+  // ---- Votação do Scout (Borda)
+  const started = R.votes.filter((v) => v.t <= t);
+  const nBallots = started.reduce((s, v) => s + v.ballots.filter((b) => b.t <= t).length, 0);
+  $("voteCount").textContent = `${started.length} votações · ${nBallots} votos`;
+  const voteCards = started.slice(-4).reverse().map((v) => {
+    const open = t < v.end;
+    const ballots = v.ballots.filter((b) => b.t <= t);
+    const scores = bordaAt(v, t), seen = seenAt(v, t);
+    const picks = v.picks.filter((x) => x.t <= t);
+    const rows = Object.entries(scores).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const max = rows.length ? rows[0][1] : 1;
+    const winner = rows.find(([r]) => !seen.has(r));
+    const bars = rows.slice(0, 6).map(([r, pts]) => {
+      const cls = seen.has(r) ? "seen" : (winner && winner[0] === r ? "win" : "");
+      return `<div class="borda-row ${cls}"><span>${seen.has(r) ? "✓ " : ""}${esc(r)}</span>
+        <span class="bar"><i style="width:${(100 * pts) / max}%"></i></span><b>${pts} pts</b></div>`;
+    }).join("");
+    const ballotLines = ballots.slice(0, 8).map((b) =>
+      `<div class="ballot">${esc(agentLabel(b.voter))} <span>${b.ranking.map(esc).join(" › ")}</span></div>`).join("")
+      + (ballots.length > 8 ? `<div class="ballot"><span>+ ${ballots.length - 8} votos</span></div>` : "");
+    const abst = open ? "" : ` · ${Math.max(0, (v.voters || 0) - ballots.length)} abstenções`;
+    let outcome;
+    if (picks.length) {
+      outcome = "O Scout (BDI) foi ver: " + picks.map((x) =>
+        `<b>${esc(x.road)}</b> (${esc(x.points)} pts, aos ${fmtT(x.t)})`).join(", ") + ".";
+    } else if (winner) {
+      outcome = `Mais votada por ver: <b>${esc(winner[0])}</b> (${winner[1]} pts)` +
+        (open ? " — o Scout vai lá na próxima decisão se tiver bateria." : ".");
+    } else {
+      outcome = open && !ballots.length && t - v.t < 2 ? "À espera dos votos..." :
+        ballots.length ? "Todas as estradas votadas já foram vistas." : "Ninguém precisou de estradas: todos se abstiveram.";
+    }
+    return `<article class="intel-event">
+      <div class="intel-event-top"><span class="intel-agent">${esc(agentLabel(v.scout))}</span><time>${fmtT(v.t)}</time></div>
+      <div class="intel-event-name">${open ? `<span class="intel-tag live">a decorrer</span>` : `<span class="intel-tag">fechada</span>`}
+        ${ballots.length} votos de ${v.voters} agentes${abst}</div>
+      <div class="intel-sub">Cada agente ordena até ${SCOUT_VOTE_MAX_ROADS} estradas de que precisa (1.º = ${SCOUT_VOTE_MAX_ROADS} pts, 2.º = ${SCOUT_VOTE_MAX_ROADS - 1}, 3.º = 1).</div>
+      ${bars ? `<div class="intel-vote-group"><b>Pontos de Borda</b><div class="borda">${bars}</div></div>` : ""}
+      ${ballotLines ? `<div class="intel-vote-group"><b>Votos</b>${ballotLines}</div>` : ""}
+      <div class="intel-result">${outcome}</div>
+    </article>`;
+  });
+  $("votePanel").className = voteCards.length ? "intel-list" : "intel-empty";
+  $("votePanel").innerHTML = voteCards.length ? voteCards.join("") :
+    "Ainda não houve nenhuma votação até este instante da simulação.";
+}
+
+function drawKpis() {
+  const R = S.run, t = S.t;
+  const created = R.created.filter((e) => e.t <= t), del = R.delivered.filter((e) => e.t <= t);
+  const late = del.filter((e) => e.late).length;
+  const lat = del.length ? del.reduce((s, e) => s + (e.lat || 0), 0) / del.length : null;
+  const resc = R.rescues.filter((e) => e.t <= t), people = resc.reduce((s, e) => s + e.total_people, 0);
+  const acc = R.accounted.filter((e) => e.t <= t), got = acc.reduce((s, e) => s + e.people, 0);
+  const onTime = acc.filter((e) => e.on_time).reduce((s, e) => s + e.people, 0);
+  const cuts = R.cutList.filter((c) => c.cutAt <= t && (c.reopenAt == null || t < c.reopenAt));
+  const known = cuts.filter((c) => c.knownAt != null && c.knownAt <= t);
+  const accs = R.accidents.filter((x) => x.t <= t).length;
+  const lost = R.lost.filter((e) => e.t <= t).reduce((s, e) => s + e.quantity, 0);
+  const cards = [
+    ["truck", "Bens entregues", `${del.length} <small>/ ${created.length}</small>`, lat != null ? `${Math.round(lat)} min em média · ${late} fora do prazo` : "ainda sem entregas"],
+    ...(R.rescues.length ? [["ambulance", "Pessoas resgatadas", `${got} <small>/ ${people}</small>`, `${onTime} dentro do prazo`]] : []),
+    ["cut", "Cortes conhecidos", `${known.length} <small>/ ${cuts.length}</small>`, "estradas cortadas agora"],
+    ["crash", "Acidentes", `${accs}`, accs ? `${lost} unidades perdidas` : "nenhum até agora"],
+  ];
+  const ic = { truck: "i-truck", ambulance: "i-ambulance", cut: "i-cut", crash: "i-crash" };
+  $("kpis").innerHTML = cards.map(([k, l, v, s]) => `<div class="card kpi">
+    <svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><use href="#${ic[k]}"/></svg>
+    <div><span class="lbl">${l}</span><span class="val">${v}</span><span class="sub">${s}</span></div></div>`).join("");
+}
+
+function buildMarks() {
+  const R = S.run, box = $("marks"); box.innerHTML = "";
+  const add = (t, color, title) => {
+    const i = document.createElement("i");
+    i.style.left = `${(t / R.duration) * 100}%`; i.style.background = color; i.title = title;
+    box.appendChild(i);
+  };
+  for (const c of R.cutList) if (c.cutAt > 0) add(c.cutAt, "#E5484D", `Corte aos ${Math.round(c.cutAt)} min`);
+  for (const x of R.accidents) add(x.t, "#FACC15", `Acidente aos ${Math.round(x.t)} min`);
+}
+
+function buildTimeline() {
+  const R = S.run, svg = $("tl"); svg.innerHTML = "";
+  const L = 96; // margem para os nomes das faixas
+  const X = (t) => L + (t / R.duration) * (1000 - L);
+  VIEW.tlX = X;
+  const lanes = [
+    ["Pedidos", R.created.map((e) => e.t), "#3B82F6"],
+    ["Entregas", R.delivered.map((e) => e.t), "#14B8A6"],
+    ["Cortes", R.cutList.filter((c) => c.knownAt != null).map((c) => c.knownAt), "#E5484D"],
+    ["Reaberturas", R.cutList.filter((c) => c.reopenKnownAt != null).map((c) => c.reopenKnownAt), "#5EEAD4"],
+    ["Resgates", R.accounted.map((e) => e.t), "#F97316"],
+    ["Acidentes", R.accidents.map((x) => x.t), "#FACC15"],
+    ["Decisões BDI", R.bdiEvents.filter((e) => e.event === "scout_bdi_decision").map((e) => e.t), "#8B5CF6"],
+    ["Votações", R.votes.map((v) => v.t), "#F59E0B"],
+  ];
+  lanes.forEach(([name, ts, color], i) => {
+    const y = 12 + i * 20;
+    el("line", { x1: L, y1: y, x2: 1000, y2: y, stroke: "#1F2732", "stroke-width": 1 }, svg);
+    for (const t of ts) el("rect", { x: X(t) - 1, y: y - 6, width: 2.5, height: 12, rx: 1, fill: color }, svg);
+    const tx = el("text", { x: 4, y: y + 4, fill: "#8B98A9", "font-size": 11, "font-family": "Inter, system-ui, sans-serif" }, svg);
+    tx.textContent = name;
+  });
+  VIEW.cursor = el("line", { x1: 0, y1: 0, x2: 0, y2: 172, stroke: "#E6EDF3", "stroke-width": 2 }, svg);
+  svg.onclick = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const x = ((ev.clientX - r.left) / r.width) * 1000;
+    setTime(((x - L) / (1000 - L)) * R.duration);
+  };
+}
+
+// ---------------------------------------------------------------- ciclo
+function setTime(t) { S.t = Math.max(0, Math.min(S.run.duration, t)); render(); }
+let lastPanel = 0, lastFeed = 0;
+function render(force = true) {
+  if (!S.run) return;
+  $("now").textContent = fmtT(S.t);
+  $("scrub").value = S.t;
+  $("fill").style.width = `${(S.t / S.run.duration) * 100}%`;
+  drawMap();
+  if (VIEW.cursor) { const x = VIEW.tlX(S.t); VIEW.cursor.setAttribute("x1", x); VIEW.cursor.setAttribute("x2", x); }
+  const now = performance.now();
+  // O painel de mensagens é redesenhado a cada ~50 ms (a reproduzir depressa,
+  // 250 ms correspondiam a vários minutos simulados); os outros a cada 250 ms.
+  if (force || now - lastFeed > 50) { drawFeed(); lastFeed = now; }
+  if (force || now - lastPanel > 250) { drawKpis(); drawDetail(); drawIntelligence(); lastPanel = now; }
+}
+function loop(ts) {
+  if (S.playing) {
+    if (S.last != null) {
+      S.t += ((ts - S.last) / 1000) * S.speed;
+      if (S.t >= S.run.duration) { S.t = S.run.duration; setPlaying(false); }
+    }
+    S.last = ts;
+    render(false);
+  }
+  requestAnimationFrame(loop);
+}
+function setPlaying(p) {
+  S.playing = p; S.last = null;
+  $("playIcon").innerHTML = p ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>' : '<path d="M7 4.5v15l12-7.5z"/>';
+  $("play").setAttribute("aria-label", p ? "Pausa" : "Reproduzir");
+}
+
+function load(text, name) {
+  try { S.run = parseRun(text); }
+  catch (err) { $("drop").innerHTML = `<b>Não foi possível abrir ${esc(name)}</b><span>${esc(err.message)}</span>`; return; }
+  const st = S.run.start;
+  $("drop").style.display = "none";
+  $("chips").innerHTML = [
+    ["Mapa", st.map === "aleatorio" ? "aleatório" : st.map], ["Cenário", st.scenario],
+    ["Seed", st.seed], ["Cortes", st.n_blocked], ["Run", st.run_id],
+  ].map(([k, v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join("");
+  $("dur").textContent = `${Math.round(S.run.duration)} min`;
+  $("scrub").max = S.run.duration; $("scrub").disabled = false; $("play").disabled = false;
+  S.t = 0; S.selected = null; setPlaying(false);
+  buildMap(); buildMarks(); buildTimeline(); render();
+}
+
+// ---------------------------------------------------------------- eventos da página
+$("file").addEventListener("change", (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then((txt) => load(txt, f.name));
+});
+const box = $("mapbox");
+box.addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("over"); });
+box.addEventListener("dragleave", () => $("drop").classList.remove("over"));
+box.addEventListener("drop", (e) => {
+  e.preventDefault(); $("drop").classList.remove("over");
+  const f = e.dataTransfer.files[0]; if (f) f.text().then((txt) => load(txt, f.name));
+});
+$("play").addEventListener("click", () => {
+  if (!S.run) return;
+  if (S.t >= S.run.duration) S.t = 0;
+  // ao voltar a reproduzir, sai do modo intervalo
+  if (!S.playing && S.range) { S.range = null; $("rangeBtn").classList.remove("on"); $("rangeBar").classList.remove("on"); }
+  setPlaying(!S.playing);
+});
+$("scrub").addEventListener("input", (e) => setTime(+e.target.value));
+document.querySelectorAll(".speeds button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".speeds button").forEach((x) => x.classList.remove("on"));
+  b.classList.add("on"); S.speed = +b.dataset.s;
+}));
+document.querySelectorAll("[data-layer]").forEach((b) => b.addEventListener("click", () => {
+  S.layers[b.dataset.layer] = !S.layers[b.dataset.layer]; b.classList.toggle("on"); render();
+}));
+$("theme").addEventListener("click", () => {
+  const night = $("mapbox").classList.toggle("night");
+  $("theme").classList.toggle("on", night);
+});
+document.querySelectorAll("#feedFilter button[data-f]").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("#feedFilter button[data-f]").forEach((x) => x.classList.remove("on"));
+  b.classList.add("on"); S.feed = b.dataset.f; render();
+}));
+// Intervalo: pausa a reprodução e mostra as mensagens entre dois instantes
+$("rangeBtn").addEventListener("click", () => {
+  if (!S.run) return;
+  if (S.range) { S.range = null; $("rangeBtn").classList.remove("on"); $("rangeBar").classList.remove("on"); render(); return; }
+  setPlaying(false);
+  const b = Math.round(S.t * 10) / 10, a = Math.max(0, Math.round((S.t - 5) * 10) / 10);
+  S.range = [a, b]; $("rangeA").value = a; $("rangeB").value = b;
+  $("rangeBtn").classList.add("on"); $("rangeBar").classList.add("on"); render();
+});
+["rangeA", "rangeB"].forEach((id, k) => $(id).addEventListener("input", () => {
+  const v = parseFloat($(id).value); if (S.range && !isNaN(v)) { S.range[k] = v; drawFeed(); }
+}));
+drawDetailEmpty();
+function drawDetailEmpty() {
+  $("detail").innerHTML = `<div class="dbody"><h2>Agente</h2><p class="hint">Abre uma corrida e clica num veículo, armazém ou ponto de distribuição no mapa.</p></div>`;
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
