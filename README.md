@@ -1,269 +1,110 @@
 
-# GAIA — Decentralized Humanitarian Logistics Multi-Agent System
+# GAIA — Humanitarian Logistics Multi-Agent System
 
-**Introduction to Intelligent and Autonomous Systems (ISIA) · 2026/2027 · Project D**
+This project explores the development of a **Decentralized Multi-Agent System** for humanitarian logistics simulation, using the SPADE framework and intelligent autonomous agents.
 
-GAIA is a decentralized multi-agent system developed with **SPADE** to simulate humanitarian logistics operations in a region affected by a disaster. The system coordinates the delivery of essential goods and the rescue of people while dealing with incomplete information, blocked roads, limited resources and changing environmental conditions.
+The main goal is to simulate the coordination of goods distribution and rescue operations in a disaster-affected region, where roads may be blocked, resources are limited and environmental conditions can change dynamically.
 
-The project has no central coordinator. Each agent makes decisions using the information available to it and coordinates with other agents through message exchange and negotiation.
+## Project Overview
 
-## Table of contents
+The project focuses on decentralized decision-making and cooperation between autonomous agents to manage humanitarian logistics operations.
 
-- [Objectives and problem description](#objectives-and-problem-description)
-- [System requirements and capabilities](#system-requirements-and-capabilities)
-- [Multi-agent architecture](#multi-agent-architecture)
-- [Communication and coordination](#communication-and-coordination)
-- [Scout decision-making: BDI and Borda voting](#scout-decision-making-bdi-and-borda-voting)
-- [Environment and simulation scenarios](#environment-and-simulation-scenarios)
-- [Experimental evaluation](#experimental-evaluation)
-- [Project structure](#project-structure)
-- [Requirements and installation](#requirements-and-installation)
-- [Running a simulation](#running-a-simulation)
-- [Visualizing simulation runs](#visualizing-simulation-runs)
-- [Calculating metrics](#calculating-metrics)
-- [Troubleshooting](#troubleshooting)
-- [Academic context](#academic-context)
+The system simulates a disaster-affected environment in which distribution points request essential goods and rescue assistance. Different agents collaborate to allocate resources, negotiate transportation tasks, discover road conditions and coordinate deliveries.
 
-## Objectives and problem description
+The system uses agent communication and coordination protocols to support autonomous decision-making without relying on a central coordinator.
 
-The system models a disaster-affected region in which distribution points request essential goods and assistance for people who need to be rescued. Some roads are blocked, and agents do not know all road conditions in advance: blocked roads must be discovered through exploration and shared information.
+## Methodology
 
-The main objective is to coordinate goods delivery and rescue operations efficiently in a decentralized environment. The simulation addresses:
+**Multi-Agent Architecture:** Development of six types of agents with different responsibilities: Directory Facilitator (DF), Distribution Point (DP), Warehouse, Transport, Ambulance and Scout.
 
-- Distribution of food, medical supplies and shelter resources from warehouses to distribution points.
-- Rescue requests created by distribution points and handled by ambulances.
-- Transportation by road vehicles and aerial drones.
-- Discovery and communication of road blockages and, in the dynamic scenario, road reopening.
-- Allocation of tasks through agent negotiation rather than a central planning entity.
-- Resource constraints, including vehicle fuel and drone battery, in the scenarios where they apply.
+**Agent Communication:** Implementation of inter-agent communication using FIPA-ACL messages over XMPP, supported by the SPADE framework.
 
-## System requirements and capabilities
+**Task Allocation:** Application of the Contract Net Protocol to negotiate and allocate goods transportation and rescue requests between agents.
 
-The delivered implementation provides the following system capabilities:
+**BDI Architecture:** Implementation of a Belief-Desire-Intention model for the Scout agent, using SPADE-BDI and AgentSpeak plans to support autonomous decision-making.
 
-1. **Decentralized operation:** agents operate autonomously and coordinate through messages; there is no central coordinator making all operational decisions.
-2. **Service discovery:** agents register their services with a Directory Facilitator (DF) and search for the services they need before the simulation clock starts.
-3. **Goods requests:** Distribution Points (DPs) generate requests for goods, and warehouses and transport agents participate in the allocation process.
-4. **Stock management:** warehouses report available stock and reserve resources when a proposal is accepted.
-5. **Goods transportation:** trucks and drones transport goods from warehouses to DPs. Transport proposals include the quantity that can be carried and an estimated arrival time (ETA).
-6. **Rescue operations:** DPs generate rescue requests; ambulances submit proposals according to their availability and estimated arrival time.
-7. **Hospital transport:** in scenarios 2 and 3, high-severity rescue cases are transported to the hospital.
-8. **Partial fulfilment:** in scenarios 2 and 3, goods requests may be fulfilled in multiple deliveries when no single transport agent can carry the full quantity.
-9. **Road awareness:** agents can discover blocked roads while moving or inspecting the environment and share relevant road information.
-10. **Dynamic road network:** scenario 3 includes roads that become blocked and reopen during the simulation, with periodic Scout inspections.
-11. **Resource constraints and incidents:** scenarios 2 and 3 include fuel and battery consumption; scenario 3 also includes transport accidents, cargo loss and temporary vehicle unavailability.
-12. **Event recording and evaluation:** simulation events are recorded in JSONL files and can be processed to calculate performance metrics.
+**Road Inspection:** Implementation of a Borda voting mechanism, allowing Distribution Points, trucks and ambulances to prioritize roads for Scout inspection.
 
-The simulation runs for **1500 simulated minutes** per run. Requests are generated until simulated minute **600**. Rescue deadlines are evaluated using the **120-minute** deadline described in the project presentation and analysis.
+**Resource Management:** Management of warehouse stock, vehicle fuel, drone battery, transportation capacity and delivery deadlines.
 
-## Multi-agent architecture
+**Event Logging:** Recording of simulation events and agent messages in JSONL files for subsequent analysis and visualization.
 
-The system contains six agent types, supported by common infrastructure:
+## Multi-Agent System
 
-| Agent | Main responsibilities |
-|---|---|
-| **Directory Facilitator (DF)** | Provides a yellow-pages service. Agents register their services and search for the agents they need before the simulation clock starts. |
-| **Distribution Point (DP)** | Generates goods and rescue requests and coordinates their allocation through the Contract Net mechanism. |
-| **Warehouse** | Manages available stock, responds to goods requests and reserves stock when its proposal is accepted. |
-| **Transport** | Represents road trucks and aerial drones. Proposes transport capacity and ETA, moves goods and manages the relevant vehicle resources. |
-| **Ambulance** | Responds to rescue requests, proposes an ETA when available and transports high-severity cases to the hospital in scenarios 2 and 3. |
-| **Scout** | Performs road reconnaissance, maintains road-related beliefs, chooses roads to inspect and communicates discoveries to the other agents. Its decision logic uses SPADE-BDI and an AgentSpeak plan file. |
+The system consists of six main agent types:
 
-### Goods and rescue flows
+- **Directory Facilitator (DF):** Provides a yellow-pages service, allowing agents to register and discover other agents according to their services.
+- **Distribution Point (DP):** Generates goods and rescue requests and coordinates task allocation through the Contract Net Protocol.
+- **Warehouse:** Manages available stock and responds to goods requests.
+- **Transport:** Represents trucks and drones responsible for transporting goods from warehouses to distribution points.
+- **Ambulance:** Responds to rescue requests and transports severe cases to the hospital when required.
+- **Scout:** Performs road reconnaissance, updates road information and prioritizes inspections using BDI decision-making and Borda voting.
 
-**Goods:**
+## Simulation Scenarios
 
-`Warehouse → Truck / Drone → Distribution Point`
+Three scenarios with increasing levels of complexity are implemented:
 
-**Rescue:**
+**Scenario 1 — Basic Operation:** Static road network with predefined blocked roads. Vehicles have unlimited fuel and battery, and rescue operations concern severity 1 cases.
 
-`Distribution Point → Ambulance → Hospital (when required)`
+**Scenario 2 — Energy and Hospital:** Introduces fuel consumption for trucks and ambulances, battery consumption for drones, partial goods deliveries and hospital transportation for severity 2 rescue cases.
 
-**Road information:**
+**Scenario 3 — Dynamic Environment:** Introduces dynamically blocked and reopened roads, two Scouts performing periodic inspections and transportation accidents, including cargo loss and temporary vehicle unavailability.
 
-`Scout → Agents in the system`
+## Experimental Evaluation
 
-## Communication and coordination
+The system was evaluated through **720 simulation runs**, distributed across three scenarios, five random seeds and 48 repetitions per seed and scenario.
 
-Agents communicate using **FIPA-ACL messages over XMPP**, supported by the local SPADE server. The message envelope includes ACL metadata such as:
+The evaluation considers:
 
-- `performative`
-- `protocol`
-- `ontology`
-- `conversation-id`
-- `reply-with`
-
-The implementation includes the following interaction mechanisms:
-
-- **FIPA Contract Net** (`fipa-contract-net`) for allocating goods and rescue tasks.
-- **FIPA Request** (`fipa-request`) for request-based interactions.
-- **Borda voting** (`borda-voting`) for prioritizing roads for Scout inspection.
-- **Inform** messages for communicating information such as discovered road conditions and task outcomes.
-
-### Contract Net for goods requests
-
-The goods allocation process follows these steps:
-
-1. A DP issues a Call for Proposals (CFP) describing the requested quantity.
-2. Warehouses respond with a proposal for the stock they can provide, or refuse if they cannot fulfil the request.
-3. The DP selects one or more warehouses based on stock availability and the combination required to cover the request, considering the route distance described in the project design.
-4. The DP requests transport proposals from trucks and drones.
-5. Transport agents propose the quantity they can carry and an ETA. They may refuse when unavailable or when adding the task to their current route is not appropriate.
-6. If an agent can transport the full quantity, the DP selects the proposal with the lowest ETA. If no agent can carry the full quantity, scenarios 2 and 3 allow selection of the agent that can carry the largest quantity, enabling partial deliveries.
-7. The DP sends `accept-proposal` to the selected agent and `reject-proposal` to the others. The process concludes with delivery information or a failure notification.
-
-### Contract Net for rescue requests
-
-For rescue requests, available ambulances submit proposals with their estimated arrival time. The DP selects the ambulance with the lowest ETA and rejects the remaining proposals. An ambulance that is occupied does not submit an available proposal.
-
-## Scout decision-making: BDI and Borda voting
-
-The Scout uses a **Belief–Desire–Intention (BDI)** decision model through `spade-bdi`. Its AgentSpeak plan is stored in `agents/scout.asl`.
-
-- **Beliefs:** information currently known by the Scout, including its battery level, the highest-priority road from voting, the next road to inspect and whether it has just recharged. In scenario 3, road changes are also reflected in its beliefs.
-- **Desires:** prioritized objectives, such as inspecting the most-voted road, inspecting remaining roads, preserving battery, starting another inspection cycle in scenario 3 or finishing when inspection is complete.
-- **Intentions:** the action selected from the current beliefs and applicable AgentSpeak plans, such as flying to inspect a road, travelling to the nearest warehouse to recharge or ending the inspection process.
-
-The Python implementation updates relevant beliefs before each decision. When the Scout reaches a road, it observes the environment within a **5 km radius** and informs the agents about the information it discovers.
-
-### Borda voting
-
-Every **30 simulated minutes**, DPs, trucks and ambulances can rank up to three roads in the Scout's area that are relevant to their needs. The ranking assigns **3 points** to the first road, **2 points** to the second and **1 point** to the third. The road with the highest score becomes the Scout's priority belief for inspection.
-
-## Environment and simulation scenarios
-
-The environment, road network, blockages and simulation clock are managed by the world and map modules. The project includes fixed map options and a seeded random map generator.
-
-The three scenarios are cumulative:
-
-| Feature | Scenario 1 — Basic operation | Scenario 2 — Energy and hospital | Scenario 3 — Dynamic environment |
-|---|---|---|---|
-| Road network | Fixed | Fixed | Dynamic: roads can become blocked and reopen |
-| Initial road blockages | 4 | 4 | Initial and dynamic changes |
-| Fuel and battery consumption | Disabled (unlimited) | Enabled | Enabled |
-| Recharging/refuelling | Not required | Takes 10 simulated minutes and contributes to ETA | Takes 10 simulated minutes and contributes to ETA |
-| Rescue severity | Severity 1; assistance at the location | Severity 1 and 2; severity 2 cases go to hospital | As in scenario 2 |
-| Partial goods deliveries | Not enabled | Enabled | Enabled |
-| Scout inspections | Initial road reconnaissance | Initial road reconnaissance | Two Scouts perform periodic inspections |
-| Accidents | Not included | Not included | Included; cargo can be lost and the vehicle remains stopped for 60 minutes |
-
-### Scenario 1 — Basic operation
-
-The first scenario evaluates basic coordination with fixed roads. Four roads are blocked from the beginning and remain unchanged. Fuel and battery are treated as unlimited, and rescue requests concern severity 1 cases that receive assistance at the location.
-
-### Scenario 2 — Energy and hospital
-
-The second scenario adds fuel consumption for trucks and ambulances and battery consumption for drones. Refuelling or recharging takes 10 simulated minutes and is included in ETA calculations. Severity 2 rescue cases are transported to the hospital. Goods requests can be completed through partial deliveries when necessary.
-
-### Scenario 3 — Dynamic environment
-
-The third scenario includes all scenario 2 features and adds a dynamic road network, two Scouts performing periodic inspections and transport accidents. An accident causes cargo loss and leaves the affected vehicle stopped for 60 simulated minutes.
-
-### Reproducibility and simulation parameters
-
-The simulation accepts command-line parameters to select the scenario, random seed, map type and number of initial blocked roads. Using the same seed reproduces the same generated map, requests and initial road blockages, according to the project README delivered with the code.
-
-Scenario parameters are defined in `config.py`, in `SCENARIO_CONFIGS`.
-
-## Experimental evaluation
-
-The submitted analysis evaluates the system using **720 simulation runs**:
-
-- 3 scenarios;
-- 5 seeds (1–5), representing the map configurations;
-- 48 repetitions for each scenario and seed;
-- 240 runs per scenario.
-
-The same five seeds are used across scenarios to support paired comparisons. Results are first averaged across the 48 repetitions for each seed; the reported summary then uses the mean and standard deviation across the five seeds. This avoids treating all repetitions of the same map as independent map observations.
-
-The analysis considers, among other measures:
-
-- Percentage of goods delivered and percentage delivered within the deadline.
-- Rescue completion and rescue response within the deadline, separated by severity.
-- Ambulance occupancy.
-- Road blockage and reopening discovery, including the time until information is known by an agent.
-- Accidents and lost goods in scenario 3.
+- Percentage of goods delivered and delivered within deadlines.
+- Rescue completion and response times.
+- Ambulance utilization.
+- Road blockage discovery and information updates.
+- Transportation accidents and cargo losses.
 - Number of messages exchanged between agents.
 
-### Main results reported
+The results show that increasing environmental complexity affects delivery performance and communication costs, particularly in the dynamic scenario.
 
-The submitted analysis reports the following mean values across the five seeds:
+Further details and experimental results are available in the project analysis report.
 
-| Metric | Scenario 1 | Scenario 2 | Scenario 3 |
-|---|---:|---:|---:|
-| Goods delivered | 100.0% | 100.0% | 92.8% |
-| Goods delivered on time | 93.0% | 89.4% | 78.5% |
-| Severity 1 rescues completed | 100.0% | 100.0% | 100.0% |
-| Severity 1 rescues on time | 80.5% | 69.7% | 68.1% |
-| Severity 2 rescues on time | — | 70.0% | 69.4% |
-| Ambulance occupancy | 29.2% | 43.5% | 45.4% |
-| Messages exchanged | 5,686 | 5,574 | 7,418 |
+## Technologies & Tools
 
-In scenario 3, the analysis reports an average of **7.1 accidents** and **56.3 units of goods lost per run**. The report also notes substantial variation between map seeds. Since the scenarios are cumulative, the observed differences cannot be attributed to one newly introduced feature in isolation.
+- Python 3.13
+- SPADE 4.1.4
+- SPADE-BDI
+- AgentSpeak
+- FIPA-ACL
+- XMPP
+- Contract Net Protocol
+- Borda Voting
+- JSONL
+- HTML / JavaScript
 
-For the full methodology, additional results, graphs and interpretation, consult `Trab1_Análise_ISIA_D.pdf`.
+## Project Structure
 
-## Project structure
+- `main.py` — Main simulation entry point.
+- `config.py` — Simulation parameters and scenario configurations.
+- `world.py` — Environment, road network and simulation clock.
+- `maps.py` — Fixed maps and random map generation.
+- `messages.py` — FIPA-ACL message definitions and validation.
+- `eventlog.py` — Simulation event logging.
+- `metricas.py` — Performance metrics and result analysis.
+- `agents/` — Implementation of the six agent types and Scout AgentSpeak plans.
+- `support/` — Shared agent functionality, movement, delivery safety and voting mechanisms.
+- `visualizador.html` — Interactive simulation visualizer.
+- `exemplos/` — Example simulation run.
 
-```text
-Trabalho1_entrega/
-├── agents/
-│   ├── ambulance.py       # Ambulance agent
-│   ├── df.py              # Directory Facilitator agent
-│   ├── dp.py              # Distribution Point agent
-│   ├── scout.py            # Scout agent
-│   ├── scout.asl           # Scout AgentSpeak/BDI plans
-│   ├── transport.py        # Truck and drone transport agent
-│   └── warehouse.py       # Warehouse agent
-├── support/
-│   ├── base.py             # Shared agent functionality and ACL handling
-│   ├── delivery_safety.py  # Delivery safety support
-│   ├── movement.py         # Movement, road blocks and accidents
-│   └── voting.py           # Borda voting
-├── exemplos/
-│   └── cenario3_seed3_rep27.jsonl  # Example simulation run
-├── config.py               # Simulation and scenario parameters
-├── eventlog.py             # JSONL event logging
-├── main.py                 # Simulation entry point
-├── maps.py                 # Fixed maps and random map generation
-├── messages.py             # FIPA-ACL message types and validation
-├── metricas.py             # Metrics and result summaries
-├── requirements.txt        # Pinned Python dependencies
-├── visualizador.html       # Interactive run visualizer
-├── world.py                # World, roads, blockages and simulation clock
-├── Trab1_ISIA_D.pdf        # Project presentation
-└── Trab1_Análise_ISIA_D.pdf # Results analysis report
-```
+## Installation
 
-A `resultados/` directory is created when simulations are run. Each run produces a JSONL event log. The analysis campaign scripts and the complete campaign output were not included in the submitted delivery; the analysis report summarizes the 720-run experiment.
+Python 3.10–3.13 is required. The project was tested with Python 3.13.
 
-## Requirements and installation
+Create and activate a virtual environment:
 
-### Software requirements
+**Windows:**
 
-- **Python 3.10–3.13**. The delivered environment was tested with Python 3.13. The README supplied with the submission warns that SPADE 4.1.4 does not install with Python 3.14.1 or later.
-- The Python packages and exact versions listed in `requirements.txt`.
-- A local XMPP server provided through SPADE (`spade run`) for agent communication.
-- A web browser to open `visualizador.html`.
-
-### Installation
-
-Run the following commands from the project directory.
-
-**Windows (Python 3.13):**
-
-```powershell
+```bash
 py -3.13 -m venv spade_venv
 spade_venv\Scripts\activate
-python -m pip install -r requirements.txt
-```
-
-If Python 3.13 is already the default Python installation, the environment can also be created with:
-
-```powershell
-python -m venv spade_venv
-spade_venv\Scripts\activate
-python -m pip install -r requirements.txt
 ```
 
 **Linux / macOS:**
@@ -271,83 +112,98 @@ python -m pip install -r requirements.txt
 ```bash
 python3 -m venv spade_venv
 source spade_venv/bin/activate
+```
+
+Install the required dependencies:
+
+```bash
 python -m pip install -r requirements.txt
 ```
 
-## Running a simulation
+## Running the Simulation
 
-Two terminals are required. Activate the virtual environment in both terminals and make sure both are in the project directory.
+The simulation requires a local XMPP server.
 
-**Terminal 1 — start the local XMPP server:**
+**1. Start the SPADE server**
+
+Open a terminal, activate the virtual environment and run:
 
 ```bash
 spade run
 ```
 
-Leave this terminal running while the simulation is active.
+Keep this terminal running.
 
-**Terminal 2 — run the simulation:**
+**2. Start a simulation**
+
+Open a second terminal, activate the same virtual environment and execute:
+
+```bash
+python main.py
+```
+
+This runs Scenario 1 with the default configuration.
+
+To select a specific scenario and random seed:
 
 ```bash
 python main.py --cenario 3 --seed 4
 ```
 
-### Command-line options
+Additional configuration options:
 
-| Option | Description | Default |
-|---|---|---|
-| `--cenario N` | Selects scenario 1, 2 or 3 | `1` |
-| `--seed S` | Sets the random seed | `1` |
-| `--map NAME` | Selects `aleatorio`, `ilha`, `anel` or `duas_zonas` | `aleatorio` |
-| `--n-blocked K` | Number of roads blocked at the beginning | `4` |
+```bash
+python main.py --cenario 2 --seed 3 --map ilha --n-blocked 4
+```
 
-A run lasts 1500 simulated minutes (approximately 75 seconds of real simulation time, plus agent startup). Output is written to:
+Available parameters:
 
-- `resultados/<run-number>.jsonl` — event and message log for the run.
-- `execucao_completa.txt` — terminal output from the execution.
+- `--cenario`: Selects the scenario (1, 2 or 3).
+- `--seed`: Sets the random seed.
+- `--map`: Selects the map (`aleatorio`, `ilha`, `anel` or `duas_zonas`).
+- `--n-blocked`: Defines the number of initially blocked roads.
 
-## Visualizing simulation runs
+Each simulation runs for 1500 simulated minutes and generates a JSONL event log in the `resultados/` directory, as well as an execution log named `execucao_completa.txt`.
 
-Open `visualizador.html` directly in a web browser; no web server is required. Select **“Abrir corrida...”** and choose a JSONL file from `resultados/`.
+## Results Analysis
 
-To inspect the included example without running a simulation, open:
-
-`exemplos/cenario3_seed3_rep27.jsonl`
-
-The visualizer displays the map, vehicles, blocked roads, FIPA messages, Scout BDI decisions and voting results, with a timeline control to navigate through the run.
-
-## Calculating metrics
-
-After one or more simulations have generated JSONL files, run:
+After executing one or more simulations, the generated event logs can be processed using:
 
 ```bash
 python metricas.py
 ```
 
-The script reads the files in `resultados/` and generates tables and SVG graphs under `resultados/metricas/`, including:
+The script generates performance tables and SVG graphs in:
 
-- `por_corrida.csv`
-- `resumo.csv`
-- `resumo.md`
-- SVG charts
+```text
+resultados/metricas/
+```
 
-The metrics script processes the runs available in the results directory. The 720-run campaign described in the analysis report was executed using campaign scripts that are not part of the submitted delivery.
+The generated files include:
 
-## Troubleshooting
+- `por_corrida.csv` — Metrics for each simulation run.
+- `resumo.csv` — Aggregated performance results.
+- `resumo.md` — Markdown summary.
+- SVG files — Graphical representation of simulation metrics.
 
-- **`ModuleNotFoundError: No module named 'agentspeak'`**: activate the project virtual environment and install dependencies with `python -m pip install -r requirements.txt`.
-- **Repeated messages such as “sem resposta do servidor em 5 s” or very slow startup**: stop the local server with `Ctrl+C`, remove the local `server.db`, `server.db-shm` and `server.db-wal` files from the project directory if present, and start `spade run` again.
-- **Connection errors when starting `main.py`**: check that `spade run` is active in the other terminal and that the virtual environment is activated in both terminals.
-- **Windows blocks package files during installation**: stop the running `spade run` process before installing or reinstalling dependencies.
+## Simulation Visualization
 
-## Academic context
+The project includes an interactive HTML visualizer that allows users to explore simulation runs.
 
-Developed for **CC3042 — Introduction to Intelligent and Autonomous Systems**, FCUP, academic year **2026/2027**, as **Project D**.
+Open `visualizador.html` in a web browser, select **"Abrir corrida..."** and load a JSONL file from the `resultados/` directory.
 
-**Authors:**
+An example simulation is available at:
 
-- Guilherme Rodrigues
-- Lara Dinis
-- Miguel Ribeiro
+```text
+exemplos/cenario3_seed3_rep27.jsonl
+```
 
-For further detail, see the project presentation (`Trab1_ISIA_D.pdf`) and the results analysis (`Trab1_Análise_ISIA_D.pdf`).
+The visualizer displays the environment, vehicles, blocked roads, agent messages, Scout BDI decisions and Borda voting results throughout the simulation.
+
+## Academic Context
+
+Developed as part of **CC3042 — Introduction to Intelligent and Autonomous Systems**, Faculty of Sciences, University of Porto (FCUP).
+
+**Academic Year:** 2026/2027
+
+**Project:** 1 — Topic D
